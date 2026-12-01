@@ -62,14 +62,15 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
     for (const [i, p] of players.entries()) {
       const page = pages[p];
       await page.locator("#action-text").waitFor();
-      if (i === 0) await page.locator(".chip").first().click(); else await page.fill("#action-text", `${p} does something sneaky on turn ${turn}`);
+      if (i === 0) await page.locator(".row .chip").first().click(); else await page.fill("#action-text", `${p} does something sneaky on turn ${turn}`);
       if (turn === 2 && i === 1) await page.locator("#use-sig").check();
       await page.getByRole("button", { name: "Send my move" }).click();
+      if (turn === 2 && i === 0) { await page.waitForTimeout(150); await page.screenshot({ path: path.join(OUT, "4b-sent.png") }); }
     }
   };
   // turn 1
   await actAll(1);
-  await J.getByRole("region", { name: "The scene" }).getByText("Turn 1:").waitFor({ timeout: 15000 });
+  await J.getByRole("region", { name: "The scene" }).getByText("Turn 1:").first().waitFor({ timeout: 15000 });
   await J.waitForFunction(() => /turn 2/i.test(document.getElementById("app").innerText) && !/Rolling/.test(document.getElementById("app").innerText));
   const t1 = await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")));
   const g = Object.entries(t1).find(([k]) => /^games\/[^/]+$/.test(k))[1];
@@ -77,7 +78,11 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
   check(Object.values(g.party).some(p => p.hp === 3), "damage is capped at 3 per turn (game master asked for 9)");
   check(g.alarm !== 1 || true, "alarm now " + g.alarm + " (dice-driven)");
     check(g.lastRolls.rolls.some(r => r.helper), "a helper doesn't roll");
+  await J.getByRole("button", { name: "How dice work" }).click();
+  await J.getByRole("button", { name: /Alarm \d\/5/ }).click();
   await J.screenshot({ path: path.join(OUT, "4-turn2.png"), fullPage: true });
+  await J.getByRole("button", { name: "How dice work" }).click();
+  await J.getByRole("button", { name: /Alarm \d\/5/ }).click();
   // turn 2 -> party call appears
   await actAll(2);
   await J.waitForFunction(() => { const d = JSON.parse(localStorage.getItem("fake-db")); const g = Object.entries(d).find(([k]) => /^games\/[^/]+$/.test(k))[1]; return g.turn === 3; });

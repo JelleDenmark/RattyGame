@@ -75,7 +75,7 @@
     if (prompt.includes("TASK: write the EPILOGUE")) {
       return { narration: "The cheese is eaten.\n\nEverybody burps.", title: "The Great Burp", goals: Object.fromEntries(keys.map((k, i) => [k, { achieved: i !== 1, why: "it happened" }])), glory: Object.fromEntries(keys.map((k, i) => [k, { points: i, for: "being brave" }])) };
     }
-    const base = { narration: `Turn ${t}: ${keys.map(k => k + " does a thing.").join(" ")}\n\nThe drains gurgle.`, hp: {}, revived: [], alarm: 1, act: t >= 4 ? 3 : t >= 2 ? 2 : 1,
+    const base = { headline: `Turn ${t}: the rats make a mess of things.`, narration: `Turn ${t}: ${keys.map(k => k + " does a thing.").join(" ")}\n\nThe drains gurgle.`, hp: {}, revived: [], alarm: 1, act: t >= 4 ? 3 : t >= 2 ? 2 : 1,
       present: [{ art: "gutter-watch", name: "Gristle", hp: "hurt" }, { art: "cat", name: "A cat", hp: "fresh" }, { art: "md-rattyfock", name: "MD Rattyfock", hp: "fresh" }],
       partyCall: null, suggestions: sugg(keys), summary: "Summary up to turn " + t };
     if (prompt.includes("TASK: write the OPENING")) return Object.assign(base, { narration: "Rattyfock's bathtub clinic smells of vinegar.\n\nThe job: get the Grand Cheese.", alarm: 0, act: 1, present: [{ art: "md-rattyfock", name: "MD Rattyfock", hp: "fresh" }, { art: "draughtsman-moe", name: "Moe", hp: "fresh" }] });

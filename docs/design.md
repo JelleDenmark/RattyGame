@@ -154,6 +154,15 @@ every failure cost something, no crashes. Still wrong, now fixed:
 - **Signatures did nothing to the boss**: signature moves are now judged for what they hit, so any
   signature aimed at the Golem cracks it, and a Ward-saved hit counts.
 
+## Changes from Jesper's first look (2026-12-01)
+
+- Voice input ("Speak") removed: confusing. Read-aloud stays.
+- Sending a move: the box jumps and turns green ("Your move is in") and says what happens next.
+- Five players means a lot of text: each turn now opens with a one-line headline from the GM, and
+  the story is capped at 120-200 words (one or two sentences per rat).
+- "What is the Alarm?" and "what do the rolls do?": tapping the Alarm explains it; the dice panel
+  shows the sum (rolled 14 + 3 role + 4 help = 21, needed 15) and has a "How dice work" explainer.
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,

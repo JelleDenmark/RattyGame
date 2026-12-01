@@ -48,7 +48,7 @@ button { cursor: pointer; }
 /* header */
 .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .top .sub { font-size: .85rem; color: var(--muted); }
-.alarm { display: flex; align-items: center; gap: 6px; }
+.alarm { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; min-height: 32px; }
 .alarm .pips { display: flex; gap: 3px; }
 .alarm .pip { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--rust); }
 .alarm .pip.on { background: var(--rust); }
@@ -66,6 +66,7 @@ button { cursor: pointer; }
 
 /* scene */
 .narration { font-family: var(--font-story); font-size: 1.06rem; line-height: 1.5; display: flex; flex-direction: column; gap: .55em; max-width: 65ch; }
+.headline { font-family: var(--font-display); font-size: 1.3rem; line-height: 1.2; color: var(--fg); text-wrap: balance; }
 .narration b.rn { color: var(--brass); font-weight: 600; }
 .speak { align-self: flex-start; }
 
@@ -87,6 +88,9 @@ button { cursor: pointer; }
 .d20.fail.land { animation: shake .45s ease-in-out 1; }
 .d20.nat20.land { animation: pop .6s ease-out 1; }
 @keyframes shake { 20%,60% { transform: translateX(-4px) } 40%,80% { transform: translateX(4px) } }
+.sent { animation: jump .55s cubic-bezier(.3,1.6,.5,1) 1; border-color: var(--slime); }
+@keyframes jump { 0% { transform: translateY(14px) scale(.97); opacity: .4 } 60% { transform: translateY(-6px) } 100% { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .sent { animation: none; } }
 @keyframes pop { 0% { transform: scale(.6) } 60% { transform: scale(1.15) } 100% { transform: scale(1) } }
 @media (prefers-reduced-motion: reduce) { .d20.land { animation: none !important; } }
 
@@ -281,7 +285,7 @@ const store = {
 
 /* ---------------- runtime ---------------- */
 const S = {
-  db: null, user: null, sample: null, tts: null, dict: null,
+  db: null, user: null, sample: null, tts: null,
   me: null,            // this player's id
   names: {},           // id -> display name (resolved, never stored)
   gameId: null, game: null, rats: [], log: [],
@@ -299,8 +303,8 @@ let unsub = [];
 async function boot() {
   const C = window.claude;
   if (!C || !C.use) { S.err = "offline"; render(); return; }
-  [S.db, S.user, S.sample, S.tts, S.dict] = await Promise.all(
-    ["db", "user", "sample", "tts", "dictation"].map(n => C.use(n).catch(() => null)));
+  [S.db, S.user, S.sample, S.tts] = await Promise.all(
+    ["db", "user", "sample", "tts"].map(n => C.use(n).catch(() => null)));
   if (!S.db) { S.err = "nodb"; render(); return; }
   let id = S.user ? await S.user.id() : null;
   if (!id) { // outside editors can have no id: keep a stable id for this device
@@ -309,10 +313,6 @@ async function boot() {
   }
   S.me = id;
   if (S.tts) S.tts.onState(({ state }) => { S.speaking = state !== "idle"; renderSpeak(); });
-  if (S.dict) {
-    S.dict.onFinal(({ text }) => { S.draft = (S.draft ? S.draft.trimEnd() + " " : "") + text; store.set("rg-draft", S.draft); const ta = document.getElementById("action-text"); if (ta) ta.value = S.draft; });
-    S.dict.onState(({ state }) => { S.listening = state !== "idle"; const b = document.getElementById("mic"); if (b) b.textContent = S.listening ? "Stop" : "Speak"; });
-  }
   const slow = setTimeout(() => { if (!S.loaded) { S.loadSlow = true; render(); } }, 10000);
   S.db.doc("meta/current").onSnapshot(snap => {
     clearTimeout(slow);
@@ -465,9 +465,10 @@ PARTY
 ${partySheet(keys)}`;
 }
 const JSON_SHAPE = `Reply with ONLY one JSON object of this shape:
-{"narration":"...","hp":{},"revived":[],"alarm":0,"act":1,"present":[{"art":"<creature key>","name":"...","hp":"fresh"}],"partyCall":null,"suggestions":{"rN":["...","...","..."]},"summary":"..."}
+{"headline":"...","narration":"...","hp":{},"revived":[],"alarm":0,"act":1,"present":[{"art":"<creature key>","name":"...","hp":"fresh"}],"partyCall":null,"suggestions":{"rN":["...","...","..."]},"summary":"..."}
 Fields:
-- narration: 140-240 words in 2-4 short paragraphs separated by \\n\\n.
+- headline: one punchy sentence (at most 18 words) saying what happened this turn, for players who only glance.
+- narration: 120-200 words in 2-4 short paragraphs separated by \\n\\n. Keep it tight: one or two sentences per rat.
 - hp: health changes this turn by rat key, e.g. {"r2":-1}; negative is damage, positive is healing; omit unchanged rats.
 - revived: keys of downed rats brought back this turn, or [].
 - alarm: only for story events the dice didn't cover, -1, 0 or +1 (the page already counts loud and quiet moves).
@@ -551,7 +552,7 @@ function applyNarration(out, keys, ctx = {}) {
   return {
     party, act, alarm, alarmPeak: Math.max(g.alarmPeak || 0, alarm), boss,
     summary: str(out.summary, 1200) || g.summary,
-    scene: { narration, present, partyCall, suggestions },
+    scene: { headline: str(out.headline, 160), narration, present, partyCall, suggestions },
   };
 }
 
@@ -717,12 +718,13 @@ Reply with ONLY JSON: {"checks":[{"key":"rN","roll":true,"dc":10,"fits":false,"a
     const dc = Math.max(5, base + dcMod);
     const dice = advantage ? [d20(), d20()] : [d20()];
     const die = Math.max(...dice);
-    const bonus = (c.fits === true ? 3 : 0) + (assists[r.uid] || 0) + (piper && piper !== r.uid ? 5 : 0);
+    const parts = [c.fits === true && { n: 3, why: "role" }, assists[r.uid] && { n: assists[r.uid], why: "help" }, piper && piper !== r.uid && { n: 5, why: "pups" }].filter(Boolean);
+    const bonus = parts.reduce((a, p) => a + p.n, 0);
     const total = die + bonus;
     let ok = die === 20 || (die !== 1 && total >= dc);
     let warded = false;
     if (!ok && ward) { ok = true; warded = true; }
-    const roll = { uid: r.uid, name: r.name, reason: str(c.reason, 50) || "risky move", dc, dice, die, bonus, total, ok, warded, nat: die === 20 ? 20 : die === 1 ? 1 : null };
+    const roll = { uid: r.uid, name: r.name, reason: str(c.reason, 50) || "risky move", dc, dice, die, bonus, parts, total, ok, warded, nat: die === 20 ? 20 : die === 1 ? 1 : null };
     rolls.push(roll);
     if (c.noise === "loud") diceAlarm += 1;
     else if (c.noise === "quiet") diceAlarm += (ok && !warded) ? -1 : 1;
@@ -880,11 +882,15 @@ function header() {
   const g = S.game;
   const right = g && g.phase === "play" ? h("div", { class: "stack", style: "gap:4px;align-items:flex-end" },
     h("div", { class: "label" }, `Act ${g.act} · Turn ${g.turn}`),
-    h("div", { class: "alarm", title: "Alarm: how alert the Watch is" }, h("span", { class: "small muted" }, `Alarm ${g.alarm}/5`),
+    h("button", { class: "alarm", "aria-expanded": S.alarmHelp ? "true" : "false", onclick: () => { S.alarmHelp = !S.alarmHelp; render(); } }, h("span", { class: "small muted" }, `Alarm ${g.alarm}/5 ⓘ`),
       h("div", { class: "pips", role: "img", "aria-label": `Alarm ${g.alarm} of 5` }, [1, 2, 3, 4, 5].map(i => h("span", { class: "pip" + (i <= g.alarm ? " on" : "") }))))) : null;
+  const help = g && g.phase === "play" && S.alarmHelp ? h("div", { class: "panel small", style: "flex-basis:100%" },
+    h("b", null, "The Alarm: how alert the Watch is (0 to 5)"),
+    h("div", null, "Goes up: loud moves (smashing, fighting, explosions) and failed sneaking. Goes down: sneaky moves that succeed, and by 2 when a new act begins."),
+    h("div", null, "At 3 or more, every roll gets 2 harder. At 5, extra guards arrive.")) : null;
   return h("div", { class: "top" },
     h("div", null, h("h1", null, "RattyGame"), h("div", { class: "sub" }, g ? "The Rattyfock Job" : "An adventure under the city. Claude is your game master.")),
-    right);
+    right, help);
 }
 
 function errorPanel() {
@@ -1128,6 +1134,7 @@ function storyParas(text) {
 function narrationPanel() {
   const sc = S.game.scene || {};
   return h("section", { class: "panel", "aria-label": "The scene" },
+    sc.headline ? h("p", { class: "headline" }, sc.headline) : null,
     h("div", { class: "narration" }, storyParas(sc.narration)),
     S.tts ? h("button", { class: "btn ghost speak", id: "speak", onclick: () => toggleSpeak(sc.narration) }, S.speaking ? "Stop reading" : "Read it aloud") : null);
 }
@@ -1152,7 +1159,10 @@ function dicePanel(lr, rolling) {
         h("div", { class: "res" }, side.reroll ? "re-roll " + side.reroll : "")))));
   }
   return h("section", { class: "panel", "aria-label": "Dice" },
-    h("h3", null, rolling ? "Rolling…" : `Dice, turn ${lr.turn}`),
+    h("div", { class: "status" }, h("h3", null, rolling ? "Rolling…" : `Dice, turn ${lr.turn}`),
+      h("button", { class: "chip", style: "min-height:32px;padding:4px 10px", "aria-expanded": S.diceHelp ? "true" : "false", onclick: () => { S.diceHelp = !S.diceHelp; render(); } }, "How dice work")),
+    S.diceHelp ? h("div", { class: "small note info" },
+      "Risky moves roll a 20-sided die. Bonuses are added: +3 when the move suits your role, +4 for each rat helping you. Reach the number needed and it works; miss and it goes wrong and costs you something (often health). A natural 20 always works brilliantly; a natural 1 always fails. Safe moves don't roll at all.") : null,
     h("div", { class: "dice" }, lr.rolls.map(x => {
       if (x.auto || x.helper) return h("div", { class: "die-row" }, h("div", { class: "d20 ok" }, "✓"),
         h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, x.auto ? "Signature move: " + x.reason : "Helps: " + x.reason)), h("div", { class: "res ok" }, h("div", { class: "verdict" }, x.auto ? "Auto" : "+4")));
@@ -1160,8 +1170,10 @@ function dicePanel(lr, rolling) {
       const verdict = x.warded ? "Warded" : x.nat === 20 ? "Natural 20!" : x.nat === 1 ? "Natural 1…" : x.ok ? "Success" : "Fail";
       return h("div", { class: "die-row" },
         h("div", { class: "d20" + cls, "aria-label": rolling ? "rolling" : "d20 showing " + x.die }, rolling ? "?" : String(x.die)),
-        h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, x.reason + (x.dice.length > 1 ? ` · best of ${x.dice.join(" & ")}` : ""))),
-        h("div", { class: "res" + (rolling ? "" : x.ok ? " ok" : " fail") }, rolling ? "" : h("div", { class: "verdict" }, verdict), h("div", { class: "small" }, `${rolling ? "?" : x.die}${x.bonus ? " + " + x.bonus : ""} vs ${x.dc}`)));
+        h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, x.reason),
+          rolling ? null : h("div", { class: "small muted" }, `rolled ${x.die}${x.dice.length > 1 ? ` (best of ${x.dice.join(" & ")})` : ""}` + (x.parts || []).map(p => ` + ${p.n} ${p.why}`).join("") + ((!x.parts && x.bonus) ? ` + ${x.bonus}` : "") + (x.bonus ? ` = ${x.total}` : ""))),
+        h("div", { class: "res" + (rolling ? "" : x.ok ? " ok" : " fail") }, rolling ? "" : h("div", { class: "verdict" }, verdict),
+          h("div", { class: "small" }, rolling ? `needs ${x.dc}` : `${x.total}, needed ${x.dc}`)));
     })));
 }
 
@@ -1177,10 +1189,11 @@ function actionPanel(me) {
   const done = actedThisTurn(me);
   if (done) {
     const waiting = activeRats().filter(r => !actedThisTurn(r)).map(r => r.name);
-    return h("div", { class: "panel" },
-      h("div", { class: "status" }, h("span", { class: "label" }, "Your move is in"), h("span", { class: "small muted" }, `Turn ${g.turn}`)),
+    const k = g.id + ":" + g.turn + ":" + me.action.at, fresh = S.sentSeen !== k; S.sentSeen = k;
+    return h("div", { class: "panel" + (fresh ? " sent" : "") },
+      h("div", { class: "status" }, h("span", { class: "now" }, "✓ Your move is in"), h("span", { class: "small muted" }, `Turn ${g.turn}`)),
       h("p", { class: "narration" }, "“" + (me.action.text || "") + "”" + (me.action.sig ? ` (with ${R.sig})` : "")),
-      h("p", { class: "small" }, waiting.length ? h("span", null, "Waiting for ", h("b", null, waiting.join(", ")), ".") : "Everyone has moved. The game master is up."),
+      h("p", { class: "small" }, waiting.length ? h("span", null, "Waiting for ", h("b", null, waiting.join(", ")), ". When everyone has moved, the dice are rolled and the game master tells what happens. The story updates here by itself.") : "Everyone has moved. The game master is up."),
       h("button", { class: "btn ghost", onclick: act(() => { S.draft = me.action.text || ""; store.set("rg-draft", S.draft); S.drafting = { sig: !!me.action.sig, rogue: !!me.action.rogue }; return rref(S.me).update({ action: null }); }) }, "Change my move"));
   }
   const sugg = (g.scene && g.scene.suggestions && g.scene.suggestions[me.uid]) || [];
@@ -1196,7 +1209,6 @@ function actionPanel(me) {
     h("label", { class: "label", for: "action-text" }, "Your move"),
     h("textarea", { id: "action-text", placeholder: "I lick the guard's spear to see if it's cheese.", maxlength: 400, oninput: e => { S.draft = e.target.value; store.set("rg-draft", S.draft); } }, S.draft),
     h("p", { class: "small muted" }, "Tip: helping another rat gives their roll +4."),
-    S.dict ? h("button", { class: "btn ghost", id: "mic", style: "align-self:flex-start", onclick: toggleMic }, S.listening ? "Stop" : "Speak") : null,
     h("label", { class: "check" + (sigOk ? "" : " disabled") },
       h("input", { type: "checkbox", id: "use-sig", disabled: !sigOk, checked: sigOk && !!S.drafting.sig, onchange: e => { S.drafting.sig = e.target.checked; } }),
       h("span", null, h("b", null, `Use ${R.sig}`), h("span", { class: "small muted" }, !sigReady(me) ? " (used this act)" : raiseIdle ? " (nobody needs healing yet)" : " (once per act) " + R.sigText))),
@@ -1207,15 +1219,9 @@ function actionPanel(me) {
       if (!text) throw new Error("Write what your rat does, or tap one of the ideas.");
       const sig = !!(document.getElementById("use-sig") || {}).checked;
       const rogue = !!(document.getElementById("go-rogue") || {}).checked;
-      if (S.listening && S.dict) await S.dict.stop().catch(() => {});
       await submitAction({ text, sig, rogue });
       S.drafting = {};
     }) }, "Send my move"));
-}
-function toggleMic() {
-  if (!S.dict) return;
-  if (S.listening) { S.dict.stop().catch(() => {}); return; }
-  S.dict.start().catch(e => { if (e && e.code === "not_granted") { S.dict = null; render(); } });
 }
 
 function votePanel(me) {
@@ -1224,11 +1230,12 @@ function votePanel(me) {
   const counts = pc.options.map((_, i) => voters.filter(r => r.action.vote === i).length);
   const own = voters.filter(r => r.action.vote === "own" && r.action.voteText);
   const sel = S.drafting.vote != null ? S.drafting.vote : done ? me.action.vote : null;
+  const g = S.game;
   const myLabel = done ? (typeof me.action.vote === "number" ? pc.options[me.action.vote] : me.action.voteText) : null;
   const waiting = activeRats().filter(r => !actedThisTurn(r)).map(r => r.name);
   return h("div", { class: "panel" },
     h("div", { class: "status" }, h("span", { class: "now" }, pc.final ? "Final party call" : "Party call: everyone decides"), h("span", { class: "small muted" }, `${voters.length} of ${activeRats().length} have voted`)),
-    done ? h("p", { class: "note info small" }, "You voted for ", h("b", null, myLabel || "?"), waiting.length ? ". Waiting for " + waiting.join(", ") + "." : ".") : null,
+    done ? h("p", { class: "note info small" + (S.voteSeen !== g.turn + ":" + me.action.at ? " sent" : "") }, "You voted for ", h("b", null, myLabel || "?"), waiting.length ? ". Waiting for " + waiting.join(", ") + "." : ".") : null,
     h("h2", null, pc.question),
     h("div", { class: "stack" }, pc.options.map((o, i) => h("button", { class: "chip vote-opt" + (sel === i ? " on" : ""), "aria-pressed": sel === i ? "true" : "false", onclick: () => { S.drafting.vote = i; render(); } }, h("span", null, o), h("span", { class: "n" }, counts[i] ? counts[i] + " vote" + (counts[i] > 1 ? "s" : "") : ""))),
       own.map(r => h("button", { class: "chip vote-opt" + (sel === "own" && S.drafting.ownText === r.action.voteText ? " on" : ""), onclick: () => { S.drafting.vote = "own"; S.drafting.ownText = r.action.voteText; render(); } }, h("span", null, r.action.voteText), h("span", { class: "n" }, "idea from " + r.name))),
@@ -1245,7 +1252,8 @@ function votePanel(me) {
       await submitAction({ vote: v, voteText: ownText, arg: str(document.getElementById("vote-arg").value, 140) });
       S.drafting = {};
     }) }, done ? "Change my vote" : "Cast my vote"),
-    done ? h("p", { class: "muted small" }, "You can change your vote until the call is resolved.") : null);
+    done ? h("p", { class: "muted small" }, "You can change your vote until the call is resolved.") : null,
+    (() => { if (done) S.voteSeen = g.turn + ":" + me.action.at; return null; })());
 }
 
 /* Everyone has moved but no turn started (for example the last phone couldn't reach Claude). */
