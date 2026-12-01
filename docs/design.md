@@ -163,6 +163,9 @@ every failure cost something, no crashes. Still wrong, now fixed:
 - "What is the Alarm?" and "what do the rolls do?": tapping the Alarm explains it; the dice panel
   shows the sum (rolled 14 + 3 role + 4 help = 21, needed 15) and has a "How dice work" explainer.
 
+- A campaign intro (Jesper): the lobby and start screen open with "Tonight's job" (MD Rattyfock's
+  pitch, the three acts) and a fold-out "How it plays" in five lines.
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,

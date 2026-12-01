@@ -182,6 +182,12 @@ details.panel:not([open]) { gap: 0; }
 @keyframes pulse { 50% { opacity: .25 } }
 @media (prefers-reduced-motion: reduce) { .thinking .dot { animation: none; } }
 .glory { font-variant-numeric: tabular-nums; color: var(--brass); font-weight: 700; }
+.intro-top { display: flex; gap: 12px; align-items: center; }
+.intro .face { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 10px; background: #0b0e0a; border: 1.5px solid var(--brass); display: grid; place-items: center; }
+.intro .face img { width: 56px; height: 56px; }
+.acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.acts > div { border-top: 2px solid var(--line); padding-top: 6px; font-size: .9rem; }
+.how ul { margin: 8px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: .95rem; }
 .hero-art { display: flex; gap: 4px; justify-content: center; }
 .hero-art img { width: 56px; height: 56px; }
 </style>
@@ -901,18 +907,31 @@ function errorPanel() {
   return h("div", { class: "panel" }, h("p", { class: "note" }, msg));
 }
 
+/* The campaign intro: what the job is and how a turn works. Shown in the lobby and on the start screen. */
+function introPanel(...extra) {
+  return h("section", { class: "panel intro", "aria-label": "The job" },
+    h("div", { class: "intro-top" },
+      h("div", { class: "face" }, img("md-rattyfock", "MD Rattyfock")),
+      h("div", null, h("div", { class: "label" }, "Tonight's job"), h("h2", null, "The Rattyfock Job"))),
+    h("p", { class: "narration" }, "MD Rattyfock, sewer surgeon and crime boss of the Lower Drains, has work for you. The Watch has seized the Grand Cheese: forty years old, as big as a cartwheel, sacred to every rat. It sits in the Drain Fort at the Sluice, behind guards, hounds and something made of iron. He pays 100 buttons a head. Get in, get the cheese, get out."),
+    h("div", { class: "acts" }, [["Act 1", "The Drains"], ["Act 2", "The Drain Fort"], ["Act 3", "The Cheese Vault"]].map(([a, t]) => h("div", null, h("div", { class: "label" }, a), h("div", null, t)))),
+    h("details", { class: "how", open: !!S.open.how, ontoggle: e => { S.open.how = e.target.open; } }, h("summary", null, "How it plays"),
+      h("ul", null,
+        h("li", null, "Each of you plays one rat from your own phone. Every turn, write what your rat does."),
+        h("li", null, "When all moves are in, risky ones roll a 20-sided die and Claude, the game master, tells what happens."),
+        h("li", null, "At big forks the whole crew votes. Lose the vote and you can go rogue."),
+        h("li", null, "Keep your secret goal to yourself. Goals are revealed at the end, and the crew crowns a Rat of the Night."),
+        h("li", null, "One evening, or a turn at a time over a few days: the story waits for you."))),
+    ...extra);
+}
 function welcome() {
-  return h("div", { class: "panel" },
-    h("div", { class: "hero-art" }, ["dire-rat", "rat-piper", "md-rattyfock", "gnawer", "bone-priest"].map(k => img(k, ""))),
-    h("h2", null, "The Rattyfock Job"),
-    h("p", { class: "narration" }, "MD Rattyfock wants his Grand Cheese back from the Watch's Drain Fort. He needs a crew of three to six rats, and he isn't picky."),
-    h("p", { class: "muted small" }, "Each of you plays one rat on your own phone. Everyone sends a move, then Claude, the game master, rolls the story on. You can play in one evening or a turn at a time over a few days."),
-    h("button", { class: "btn primary", onclick: act(newGame) }, "Start a new crew"));
+  return introPanel(h("button", { class: "btn primary", onclick: act(newGame) }, "Start a new crew"));
 }
 
 /* ---- lobby ---- */
 function lobby() {
   const g = S.game, me = myRat(), out = [];
+  out.push(introPanel());
   out.push(crewScene());
   if (!me) {
     out.push(h("div", { class: "panel" },
