@@ -25,7 +25,7 @@ keep one), WRAD's world, grimy comedy, visible d20, downed never dead, English, 
 bad habits, secret goals, party calls. Real play will be spread over days; tested as a live evening.
 
 **Known limits:** friends outside Jesper's claude.ai organization must be invited by email as
-**Editor** to save moves; read-aloud and voice input only work for people inside the organization,
+**Editor** to save moves; read-aloud only works for people inside the organization,
 in desktop Chrome. Discord turn pings wait (an Artifact can't post to Discord itself).
 
 **Next:** Jesper plays a first evening and relays feedback. Then: turn deadline and Discord pings
