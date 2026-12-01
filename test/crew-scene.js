@@ -10,7 +10,8 @@ const server = http.createServer((req, res) => {
   const f = path.join(ROOT, url); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.statusCode = 404; return res.end(); }
   res.setHeader("content-type", "image/svg+xml"); res.end(fs.readFileSync(f));
 });
-const names = [["jesper", "Squeakus the Unwashed", "gnawer"], ["carry", "Gristlewick", "dire-rat"], ["nutts", "Nibbs", "rot-chemist"], ["mo", "Lady Bilgewater", "rat-piper"], ["ole", "Tobias", "bone-priest"], ["kim", "", null]];
+const LONG = process.env.LONG;
+const names = LONG ? [["jesper", "Bartholomew Squeak", "gnawer"], ["carry", "Gristlewickfromthe", "dire-rat"], ["nutts", "Lady Nibbs Bilgera", "rot-chemist"], ["mo", "Sir Reginald Scurr", "rat-piper"], ["ole", "Tobias the Unwashe", "bone-priest"], ["kim", "Wolfgangmozartthem", "plague-bearer"]] : [["jesper", "Squeakus the Unwashed", "gnawer"], ["carry", "Gristlewick", "dire-rat"], ["nutts", "Nibbs", "rot-chemist"], ["mo", "Lady Bilgewater", "rat-piper"], ["ole", "Tobias", "bone-priest"], ["kim", "", null]];
 (async () => {
   await new Promise(r => server.listen(8766, r));
   const browser = await chromium.launch();
@@ -25,7 +26,7 @@ const names = [["jesper", "Squeakus the Unwashed", "gnawer"], ["carry", "Gristle
     page.on("pageerror", e => console.log("pageerror", e.message));
     await page.goto("http://localhost:8766/");
     await page.locator(".camp").waitFor(); await page.waitForTimeout(1500);
-    await page.locator("section[aria-label='The crew']").screenshot({ path: path.join(OUT, `crew-${n}-${w}.png`) });
+    await page.locator("section[aria-label='The crew']").screenshot({ path: path.join(OUT, `crew-${LONG ? "long-" : ""}${n}-${w}.png`) });
     await ctx.close();
   }
   await browser.close(); server.close(); console.log("done");

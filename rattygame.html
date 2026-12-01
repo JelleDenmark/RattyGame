@@ -117,6 +117,8 @@ button { cursor: pointer; }
 .spot .tagline { display: flex; flex-direction: column; align-items: center; margin-bottom: 2px; max-width: 100%; }
 .spot .nm { font-family: var(--font-display); color: var(--brass); font-size: clamp(.78rem, 3.6cqw, 1.35rem); line-height: 1.05; text-shadow: 0 1px 2px #000, 0 0 6px #000; overflow-wrap: break-word; }
 .spot .rl { font-size: clamp(.62rem, 2.4cqw, .9rem); color: var(--fg); opacity: .85; line-height: 1.15; text-shadow: 0 1px 2px #000; overflow-wrap: break-word; }
+.spot .nm, .spot .rl { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; }
+.spot .nm { -webkit-line-clamp: 2; line-clamp: 2; } .spot .rl { -webkit-line-clamp: 1; line-clamp: 1; }
 .spot.high .tagline { margin-bottom: calc(2px + 2.5em); }
 .spot.me .nm { color: var(--slime); }
 .spot img { width: calc(min(15cqw, 112px) * var(--s, 1)); height: auto; filter: drop-shadow(0 4px 3px rgba(0,0,0,.7)); }
@@ -368,7 +370,7 @@ async function claimRole(role) {
 
 async function keepRat(role, name) {
   await claimRole(role);
-  await rref(S.me).update({ role, name: str(name, 24) });
+  await rref(S.me).update({ role, name: str(name, 18) });
 }
 
 /* If someone grabbed one of my offered roles first, deal me a fresh one. */
@@ -798,8 +800,8 @@ function draftPanel(me) {
         img(k, R.name), h("h3", null, R.name), h("div", { class: "small muted" }, "Good at " + R.good.join(", ")),
         h("div", { class: "sig" }, R.sig + ": " + R.sigText));
     })),
-    h("label", { class: "label", for: "rat-name" }, "Your rat's name"),
-    h("input", { type: "text", id: "rat-name", maxlength: 24, placeholder: "Squeakus the Unwashed", value: d.name || "", oninput: e => { d.name = e.target.value; } }),
+    h("label", { class: "label", for: "rat-name" }, "Your rat's name (up to 18 letters)"),
+    h("input", { type: "text", id: "rat-name", maxlength: 18, placeholder: "Squeakus the Bold", value: d.name || "", oninput: e => { d.name = e.target.value; } }),
     h("div", { class: "secret" },
       h("div", { class: "label" }, "Your bad habit (everyone will know)"),
       h("div", null, me.habit),
@@ -808,7 +810,7 @@ function draftPanel(me) {
       h("div", { class: "label" }, "Your secret goal (only you see this)"),
       h("div", null, me.goal)),
     h("button", { class: "btn primary", onclick: act(async () => {
-      const name = str(document.getElementById("rat-name").value, 24);
+      const name = str(document.getElementById("rat-name").value, 18);
       if (!d.role) throw new Error("Pick one of the two roles first.");
       if (!name) throw new Error("Give your rat a name.");
       await keepRat(d.role, name);
@@ -876,7 +878,7 @@ function crewScene() {
     const fresh = !S.seen.has(r.uid);
     const el = h("div", {
       class: "spot" + (n >= 4 && i % 2 ? " high" : "") + (r.uid === S.me ? " me" : "") + (x > cx + 1 ? " right" : "") + (R ? "" : " choosing") + (fresh ? " arrive" : ""),
-      style: `left:${x}%;top:${y}%;width:${n >= 4 ? Math.min(2 * gap - 2, 34) : Math.min(gap * 1.15, 34)}%;z-index:${Math.round(y)};--s:${s.toFixed(2)};animation-delay:${fresh ? i * 120 : 0}ms`,
+      style: `left:${x}%;top:${y}%;width:${n >= 4 ? Math.min(2 * gap - 2, 34) : Math.min(gap * 0.95, 30)}%;z-index:${Math.round(y)};--s:${s.toFixed(2)};animation-delay:${fresh ? i * 120 : 0}ms`,
     },
       h("div", { class: "tagline" },
         h("div", { class: "nm" }, r.name || (r.uid === S.me ? "You" : "A new rat")),
