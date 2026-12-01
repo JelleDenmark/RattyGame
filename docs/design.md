@@ -35,6 +35,40 @@ Each role has a bonus on three kinds of action, one signature move (once per act
 MD Rattyfock and Draughtsman Moe are named NPCs (quest-giver and fixer), not player roles.
 Foes come only from the 13 slate-blue portraits. A foe without art cannot appear (CLAUDE.md rule).
 
+## Player choices
+
+- **Setup:** keep one of two dealt roles, name the rat, get **one bad habit** (the GM uses it to
+  cause trouble) and **one secret goal** (Jesper, 2026-12-01).
+- **Every turn:** free action (typed or spoken) or one of three suggestions; spend the signature
+  move or save it; help a friend (+bonus, or revive) at the cost of your own action.
+- **Each act:** several ways through, suited to different roles. A shared **Alarm meter** (0-5):
+  loud choices are quick but make later acts harder.
+- **Party calls:** forks the whole party decides together (see below). The ending is the last one.
+
+## Party calls (group decisions)
+
+The GM marks a turn as a party call when the choice changes the path for everyone. In the
+one-shot: the way into the fort (drains, sluice gate, or the front door with forged papers),
+rescue a netted rat now or push on, the captured Whelp (question, recruit, let go), rest or press
+on (resting heals but raises Alarm), and the ending (return the cheese, eat it, sell it to the Watch).
+
+How it works:
+1. Everyone sees the question and 2-4 options from the GM, plus "Something else" (write your own;
+   others can back it).
+2. Each player votes and can add one line to argue their case; everyone sees votes and arguments
+   live, and can change their vote until it resolves.
+3. It resolves when all have voted or the host taps "Move on". Most votes wins. A tie is a d20
+   roll-off between the tied sides (each side's best roll counts).
+4. Outvoted rats can **go rogue** next turn: act against the decision, alone and at risk (+1 Alarm
+   if it fails). The GM always gives the losing side a beat.
+
+Secret goals make votes interesting: a goal like "make sure the Whelp joins" gives a player a
+hidden reason to argue. Goals are revealed at the end; each one achieved scores Glory, and the
+rat with the most Glory is named Rat of the Night.
+
+Note: the GM must read every goal, so the page that resolves a turn has them all in memory. The UI
+never shows another player's goal; that's enough for a group of friends.
+
 ## A turn, in two minutes
 
 1. The scene shows: the GM's narration, the art of everyone present, each rat's health.
