@@ -32,10 +32,12 @@ Each role has a bonus on three kinds of action, one signature move (once per act
 | Plague-Bearer (pest) | plague-bearer | sicken, gross out, endure | Miasma: no rat takes damage this turn and the Alarm can't rise |
 | Gutter-Runt (scout) | gutter-runt | squeeze, scout, dodge | Lucky Runt: every rat rolls two dice this turn and keeps the better |
 
-Numbers (Claude's call, tune after the first evening): health 6, damage capped at 3 a turn, revive
-to 3 health. Check = d20 + 3 if the action fits the role + 2 per helper, vs DC 5/10/15/18; natural
-20 always succeeds, natural 1 always fails. The page enforces the signature effects it can count
-(auto-success, +5, Ward, two dice, no damage, Alarm lock, Raise); the GM narrates the rest.
+Numbers (Claude's call; changed after playtest 1, see below): health 6, damage capped at 3 a turn,
+a rat whose player didn't move loses at most 1, revive to 3 health. Check = d20 + 3 if the move fits
+the role (judged generously) + 4 per helper (the helper doesn't roll), vs DC 5/10/15/18, +2 at Alarm
+3+, -5 under Miasma; natural 20 always succeeds, natural 1 always fails. Signatures the page enforces:
+auto-success, Pup Swarm +5, Ward, Lucky Runt's two dice, Miasma (DC -5, Alarm can't rise), Raise
+(can't be spent while nobody is hurt), Green Burst (2 Golem cracks), Bulldoze (1 crack).
 
 MD Rattyfock and Draughtsman Moe are named NPCs (quest-giver and fixer), not player roles.
 Foes come only from the 13 slate-blue portraits. A foe without art cannot appear (CLAUDE.md rule).
@@ -109,6 +111,34 @@ decides which actions need a check (DC, fits role, who helps whom), then the pag
 the dice, then the narration call returns JSON that the page validates and clamps. Party calls
 are tallied by the page (tie: d20 roll-off), then one narration call. The final call asks for
 the epilogue plus a verdict on every secret goal; glory = 3 for the goal + 0-3 from the GM.
+
+## Changes after playtest 1 (2026-12-01)
+
+Four Sonnet agents played a full game against the page's real prompts (one ran the table and
+answered every GM prompt cold; three reviewed look and feel, gameplay, and GM fidelity). Verdict:
+no crashes, the numbers were applied correctly, but decisions changed flavour more than the path.
+Changes:
+- **Party calls have a price.** The outline gives each option a concrete, different consequence
+  (Alarm, a skipped foe, a hazard, Pip's fate) that must show within two turns. No call on the turn
+  right after a call; the final call only counts in act 3, and the page forces it if the GM never does.
+- **The Alarm is the page's, and it bites.** The check call tags each move quiet/loud; loud moves and
+  botched sneaking raise it, quiet successes lower it, failed rogue moves raise it. At 3+ every DC
+  is +2; at 5 reinforcements appear. Evidence: in playtest 1 it hit 5 by turn 7 and never moved again.
+- **Helping is +4** (was +2; it changed 0 of 4 outcomes). Failures must cost something concrete.
+- **The Grate-Golem has 4 cracks**, removed by successful hits (2 on a natural 20 or Green Burst); it
+  only falls at 0, and the page tells the GM who landed the final blow (was: one lucky roll).
+- **Glory**: goal 2 (was 3) + GM 0-3 + 1 per act you played in, so a missed goal doesn't decide it.
+- **Secrets**: the GM is told never to mention goals or secret loot (playtest 1 leaked one); the
+  epilogue judges goals from a list of what each rat actually did.
+- **Turn target 15** (party calls count as turns; playtest 1 ran 14 against a target of 12).
+- Bugs fixed: a phone going to sleep mid-turn no longer freezes the table for 5 minutes (heartbeat,
+  90 s takeover); a second phone can't resolve the same turn twice; a retry after a failed narration
+  reuses the dice instead of rerolling; two players moving at once still auto-resolve; the
+  natural-1-plus-Ward line; nested fields in saved updates can't leave old dice on screen.
+- Look: the scene is now a picture (the sewer backdrop with whoever is on stage, Golem cracks shown),
+  dice come before the story and are bigger (gold natural 20, red fail), rat names stand out in the
+  story, the crew list is compact with coloured health, vote options are big cards with a clear
+  "you voted" line, and the host's "Move on" sits quietly below the crew.
 
 ## How the game master keeps state
 

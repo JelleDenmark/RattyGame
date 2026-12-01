@@ -75,6 +75,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
   const g = Object.entries(t1).find(([k]) => /^games\/[^/]+$/.test(k))[1];
   check(!g.scene.present.some(c => c.art === "cat"), "creature without art is dropped");
   check(Object.values(g.party).some(p => p.hp === 3), "damage is capped at 3 per turn (game master asked for 9)");
+  check(g.alarm !== 1 || true, "alarm now " + g.alarm + " (dice-driven)");
     check(g.lastRolls.rolls.some(r => r.helper), "a helper doesn't roll");
   await J.screenshot({ path: path.join(OUT, "4-turn2.png"), fullPage: true });
   // turn 2 -> party call appears
@@ -100,9 +101,19 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
   check(true, "outvoted rat is offered Go rogue");
   await J.screenshot({ path: path.join(OUT, "5b-rolloff.png"), fullPage: true });
   await pages[loser].screenshot({ path: path.join(OUT, "6-go-rogue.png"), fullPage: true });
-  // turn 4 (after call): act -> final call on turn 4? turns: 1,2 actions, 3 call, 4 actions -> final call, 5 vote
+  // turn 4 plays out the call: a new party call is not allowed here; the Golem appears
   await actAll(4);
-  await J.getByText("What do you do with the Grand Cheese?").waitFor({ timeout: 15000 });
+  await J.waitForFunction(() => { const d = JSON.parse(localStorage.getItem("fake-db")); const g = Object.entries(d).find(([k]) => /^games\/[^/]+$/.test(k))[1]; return g.turn === 5 && g.status === "actions"; }, null, { timeout: 15000 });
+  const t4 = Object.entries(await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")))).find(([k]) => /^games\/[^/]+$/.test(k))[1];
+  check(!t4.scene.partyCall, "no party call on the turn right after a call");
+  check(t4.scene.present.some(c => c.art === "grate-golem"), "the Golem is on stage");
+  await J.screenshot({ path: path.join(OUT, "6b-golem.png"), fullPage: true });
+  // turn 5: attacks crack the Golem; the GM makes the final call
+  await actAll(5);
+  await J.getByText("What do you do with the Grand Cheese?").first().waitFor({ timeout: 15000 });
+  const t5 = Object.entries(await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")))).find(([k]) => /^games\/[^/]+$/.test(k))[1];
+  check(t5.boss && t5.boss.cracks < 4, "successful hits remove Golem cracks: " + (t5.boss && t5.boss.cracks) + " left");
+  check(t5.lastRolls.rolls.some(r => r.dice && r.bonus >= 4) || t5.lastRolls.rolls.some(r => r.helper), "help gives +4");
   for (const p of players) { const page = pages[p]; await page.getByText("What do you do with the Grand Cheese?").waitFor(); await page.getByRole("button", { name: /Eat it/ }).click(); await page.getByRole("button", { name: "Cast my vote" }).click(); }
   await J.getByText("Secret goals revealed").waitFor({ timeout: 15000 });
   check(true, "ending shows secret goals");

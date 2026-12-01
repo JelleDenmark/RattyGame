@@ -67,9 +67,10 @@
     window.__prompts.push(prompt);
     await new Promise(r => setTimeout(r, 150));
     const keys = keysIn(prompt), t = turnOf(prompt);
-    if (prompt.includes("TASK: decide which actions need a dice check")) {
-      const judge = (prompt.match(/Only judge these rat keys: ([^.]+)\./) || [])[1].split(", ");
-      return { checks: judge.map((k, i) => ({ key: k, roll: true, dc: 10, fits: i % 2 === 0, assist: i === 2 ? judge[0] : null, reason: "dodging a spear" })) };
+    if (prompt.includes("Decide which of this turn")) {
+      const judge = (prompt.match(/Judge only these rat keys: ([^.]+)\./) || [])[1].split(", ");
+      const golem = /grate-golem "/.test(prompt);
+      return { checks: judge.map((k, i) => ({ key: k, roll: true, dc: 10, fits: i % 2 === 0, assist: i === 2 ? judge[0] : null, noise: ["quiet", "loud", "none"][i % 3], hits: golem ? "grate-golem" : null, reason: "dodging a spear" })) };
     }
     if (prompt.includes("TASK: write the EPILOGUE")) {
       return { narration: "The cheese is eaten.\n\nEverybody burps.", title: "The Great Burp", goals: Object.fromEntries(keys.map((k, i) => [k, { achieved: i !== 1, why: "it happened" }])), glory: Object.fromEntries(keys.map((k, i) => [k, { points: i, for: "being brave" }])) };
@@ -81,7 +82,8 @@
     if (prompt.includes("TASK: narrate the party committing")) return Object.assign(base, { narration: "The party commits. " + base.narration });
     if (t === 1) base.hp = { r1: -2, r2: -9 };
     if (t === 2) base.partyCall = { question: "How do you get into the fort?", options: ["Overflow Pipe", "Sluice Gate", "Front gate with passes"], final: false };
-    if (t === 4) base.partyCall = { question: "What do you do with the Grand Cheese?", options: ["Give it to Rattyfock", "Eat it", "Sell it to the Watch"], final: true };
+    if (t === 4) { base.partyCall = { question: "A call right after a call (must be ignored)", options: ["A", "B"], final: false }; base.present.push({ art: "grate-golem", name: "The Golem", hp: "fresh" }); }
+    if (t === 5) base.partyCall = { question: "What do you do with the Grand Cheese?", options: ["Give it to Rattyfock", "Eat it", "Sell it to the Watch"], final: true };
     if (t === 3) base.revived = ["r2"];
     return base;
   }
