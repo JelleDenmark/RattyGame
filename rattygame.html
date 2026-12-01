@@ -105,6 +105,31 @@ button { cursor: pointer; }
 .tag.done { border-color: var(--slime); color: var(--slime); }
 .tag.down { border-color: var(--rust); color: var(--rust); }
 
+/* crew assembly: rats in a half-circle around an open manhole */
+.camp { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #0b0e0a; border: 1px solid var(--line); }
+.camp > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.camp .fume { animation: fume 3.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.camp .fume:nth-of-type(2) { animation-delay: 1.1s; } .camp .fume:nth-of-type(3) { animation-delay: 2.1s; }
+@keyframes fume { 0% { transform: translateY(0) scale(.6); opacity: .5 } 100% { transform: translateY(-80px) scale(2); opacity: 0 } }
+.camp .glowpool { animation: flicker 2.6s ease-in-out infinite alternate; }
+@keyframes flicker { 0% { opacity: .55 } 40% { opacity: .75 } 100% { opacity: .5 } }
+.spot { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); text-align: center; }
+.spot .tagline { display: flex; flex-direction: column; align-items: center; margin-bottom: 2px; max-width: 100%; }
+.spot .nm { font-family: var(--font-display); color: var(--brass); font-size: clamp(.78rem, 3.6cqw, 1.35rem); line-height: 1.05; text-shadow: 0 1px 2px #000, 0 0 6px #000; overflow-wrap: break-word; }
+.spot .rl { font-size: clamp(.62rem, 2.4cqw, .9rem); color: var(--fg); opacity: .85; line-height: 1.15; text-shadow: 0 1px 2px #000; overflow-wrap: break-word; }
+.spot.high .tagline { margin-bottom: calc(2px + 2.5em); }
+.spot.me .nm { color: var(--slime); }
+.spot img { width: calc(min(15cqw, 112px) * var(--s, 1)); height: auto; filter: drop-shadow(0 4px 3px rgba(0,0,0,.7)); }
+.spot.right img { transform: scaleX(-1); }
+.spot.choosing img { opacity: .75; }
+.spot .shadow { width: calc(min(15cqw, 112px) * var(--s, 1) * .75); height: 6px; margin-top: -4px; border-radius: 50%; background: rgba(0,0,0,.55); }
+.spot.arrive { animation: arrive .7s ease-out both; }
+@keyframes arrive { from { opacity: 0; transform: translate(-50%, -70%); } to { opacity: 1; transform: translate(-50%, -100%); } }
+.spot .bob { animation: bob 3s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .camp .fume, .camp .glowpool, .spot.arrive, .spot .bob { animation: none; } }
+.camp-cap { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
 /* forms */
 textarea, input[type=text] { width: 100%; background: #0e120c; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 textarea { min-height: 88px; resize: vertical; }
@@ -247,6 +272,7 @@ const S = {
   drafting: {},        // local draft UI state
   speaking: false,
   open: {},            // which <details> are open
+  seen: new Set(),     // rats already shown in the crew scene (they climb in once)
 };
 const det = (id, ...kids) => h("details", { class: "panel", open: !!S.open[id], ontoggle: e => { S.open[id] = e.target.open; } }, ...kids);
 let unsub = [];
@@ -737,7 +763,7 @@ function welcome() {
 /* ---- lobby ---- */
 function lobby() {
   const g = S.game, me = myRat(), out = [];
-  out.push(partyPanel(false));
+  out.push(crewScene());
   if (!me) {
     out.push(h("div", { class: "panel" },
       h("h2", null, "Join the crew"),
@@ -795,6 +821,81 @@ function secretPanel(me) {
     h("summary", null, "Your secrets"),
     h("div", { class: "secret" }, h("div", { class: "label" }, "Secret goal (only you see this)"), h("div", null, me.goal)),
     h("div", { class: "small muted" }, `Habit: ${me.habit}. Signature: ${R.sig}, once per act. ${R.sigText}`));
+}
+
+/* The crew assembles: everyone who has dealt in stands in a half-circle around an open
+   manhole, name over their head. Positions are spread evenly across, on the back arc of an
+   ellipse, so the outer rats stand a little forward and the arc wraps the manhole. */
+const CAMP_SVG = `<svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+  <pattern id="brick" width="40" height="18" patternUnits="userSpaceOnUse"><rect width="40" height="18" fill="#1c2419"/><path d="M0 .75H40M0 9.75H40M20 .75V9.75M0 9.75V18M40 9.75V18" stroke="#0f140d" stroke-width="1.5"/></pattern>
+  <radialGradient id="tun" cx="50%" cy="85%" r="70%"><stop offset="0" stop-color="#020302"/><stop offset="1" stop-color="#0c100b"/></radialGradient>
+  <linearGradient id="flr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#182015"/><stop offset="1" stop-color="#0a0d09"/></linearGradient>
+  <radialGradient id="glw" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#9bd34a" stop-opacity=".5"/><stop offset=".55" stop-color="#9bd34a" stop-opacity=".12"/><stop offset="1" stop-color="#9bd34a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="hol" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#d6f58f"/><stop offset=".45" stop-color="#8fcb3c"/><stop offset="1" stop-color="#284b0e"/></radialGradient>
+  <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+  <radialGradient id="vig" cx="50%" cy="55%" r="75%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
+</defs>
+<rect width="400" height="152" fill="url(#brick)"/>
+<path d="M138 152V92a62 62 0 0 1 124 0v60z" fill="url(#tun)" stroke="#2e382a" stroke-width="9"/>
+<path d="M200 30v10M166 38l4 9M234 38l-4 9" stroke="#3a4535" stroke-width="5"/>
+<path d="M150 145h100" stroke="#0a0d09" stroke-width="6"/>
+<rect x="18" y="58" width="70" height="13" rx="3" fill="#5a3a22" stroke="#2b1a0e" stroke-width="2"/>
+<rect x="84" y="54" width="10" height="21" rx="2" fill="#6b4529" stroke="#2b1a0e" stroke-width="2"/>
+<path d="M30 71v26" stroke="#4d6a2a" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+<rect x="320" y="30" width="12" height="122" fill="#4a3a2a" stroke="#22190f" stroke-width="2"/>
+<rect x="318" y="70" width="16" height="6" fill="#5e4a33"/>
+<rect y="148" width="400" height="7" fill="#10150e"/>
+<rect y="155" width="400" height="145" fill="url(#flr)"/>
+<path d="M200 140L-40 300M200 140L80 300M200 140L320 300M200 140L440 300M0 185H400M0 235H400" stroke="#0d110b" stroke-width="2" opacity=".8"/>
+<path d="M168 155h64l40 30H128z" fill="#1f2e1b" opacity=".8"/>
+<ellipse class="glowpool" cx="200" cy="218" rx="190" ry="80" fill="url(#glw)"/>
+<ellipse cx="200" cy="222" rx="56" ry="18" fill="#2c312b" stroke="#090b08" stroke-width="3"/>
+<ellipse cx="200" cy="222" rx="46" ry="13" fill="url(#hol)"/>
+<path d="M175 218h50M171 223h58" stroke="#5c8f24" stroke-width="1.5" opacity=".6"/>
+<g filter="url(#blur)"><circle class="fume" cx="190" cy="214" r="11" fill="#b5e46a"/>
+<circle class="fume" cx="210" cy="216" r="9" fill="#b5e46a"/>
+<circle class="fume" cx="200" cy="212" r="13" fill="#b5e46a"/></g>
+<ellipse cx="290" cy="258" rx="26" ry="8" fill="#3a3f38" stroke="#121410" stroke-width="2"/>
+<path d="M270 258h40M290 251v14M278 253l24 10M278 263l24-10" stroke="#252923" stroke-width="1.5"/>
+<rect width="400" height="300" fill="url(#vig)"/>
+</svg>`;
+
+function crewScene() {
+  const rats = S.rats, n = rats.length;
+  const cx = 50, cy = 82, rx = 44, ry = 24;          // percent of the 4:3 scene
+  const span = n <= 1 ? 0 : Math.min(76, 26 * (n - 1));
+  const gap = n <= 1 ? 26 : span / (n - 1);
+  const spots = rats.map((r, i) => {
+    const x = n <= 1 ? cx : cx - span / 2 + i * gap;
+    const k = (x - cx) / rx;
+    const y = cy - ry * Math.sqrt(Math.max(0, 1 - k * k));
+    const s = 0.85 + 0.25 * (y - (cy - ry)) / 12;     // farther back is smaller
+    const R = r.role ? ROLES[r.role] : null;
+    const who = playerName(r.uid);
+    const fresh = !S.seen.has(r.uid);
+    const el = h("div", {
+      class: "spot" + (n >= 4 && i % 2 ? " high" : "") + (r.uid === S.me ? " me" : "") + (x > cx + 1 ? " right" : "") + (R ? "" : " choosing") + (fresh ? " arrive" : ""),
+      style: `left:${x}%;top:${y}%;width:${n >= 4 ? Math.min(2 * gap - 2, 34) : Math.min(gap * 1.15, 34)}%;z-index:${Math.round(y)};--s:${s.toFixed(2)};animation-delay:${fresh ? i * 120 : 0}ms`,
+    },
+      h("div", { class: "tagline" },
+        h("div", { class: "nm" }, r.name || (r.uid === S.me ? "You" : "A new rat")),
+        h("div", { class: "rl" }, [R ? R.name : "choosing…", who ? (who === "you" ? "you" : who) : null].filter(Boolean).join(" · "))),
+      h("div", { class: "bob", style: `animation-delay:${(i * 0.37).toFixed(2)}s` }, img(R ? r.role : "pup", R ? R.name : "a rat still choosing")),
+      h("div", { class: "shadow" }));
+    return el;
+  });
+  rats.forEach(r => S.seen.add(r.uid));
+  const camp = h("div", { class: "camp", role: "img", "aria-label": n ? `The crew: ${rats.map(r => (r.name || "a new rat") + (r.role ? ", the " + ROLES[r.role].name : ", still choosing")).join("; ")}` : "An open manhole, glowing green. Nobody is here yet." });
+  camp.innerHTML = CAMP_SVG;       // static drawing, no viewer data
+  camp.append(...spots);
+  const free = MAX_PLAYERS - n;
+  return h("section", { class: "panel", "aria-label": "The crew" },
+    h("h2", null, "The crew assembles"),
+    camp,
+    h("div", { class: "camp-cap small muted" },
+      h("span", null, n ? `${n} of ${MAX_PLAYERS} rats` : "Nobody has climbed up yet."),
+      h("span", null, free > 0 ? `Room for ${free} more` : "The crew is full")));
 }
 
 function partyPanel(inPlay) {

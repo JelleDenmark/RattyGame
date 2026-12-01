@@ -6,7 +6,9 @@ Updated 2026-12-01. **v0 built and tested with fake players; published, not yet 
 
 **What exists:** `rattygame.html` (the whole game, one page) plays "The Rattyfock Job": lobby,
 draw-two-keep-one roles, habits, secret goals, turns with visible d20s, party calls with
-roll-offs and going rogue, an epilogue that reveals goals and names a Rat of the Night.
+roll-offs and going rogue, an epilogue that reveals goals and names a Rat of the Night. The lobby
+is a crew-assembly scene (Jesper, 2026-12-01, after Diablo II's hero select): rats stand in a
+half-circle around a glowing manhole with their names overhead. `node test/crew-scene.js` shoots it.
 Design and numbers: `docs/design.md`. Art: `art/wrad/` (published alongside the page).
 
 **Tested:** `node test/play.js` plays a full game with 3 fake players and a scripted game master
