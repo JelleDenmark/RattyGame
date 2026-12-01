@@ -166,6 +166,10 @@ every failure cost something, no crashes. Still wrong, now fixed:
 - A campaign intro (Jesper): the lobby and start screen open with "Tonight's job" (MD Rattyfock's
   pitch, the three acts) and a fold-out "How it plays" in five lines.
 
+- Read-aloud fell back to nothing on phones (claude.ai's voice is desktop-Chrome only, and not for
+  viewers outside the organization). It now uses the device's own voice there, headline first.
+- "+3 role" read as a typo of "roll": the dice now say "+3 Gnawer bonus" and "+4 from help".
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,
