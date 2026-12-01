@@ -156,6 +156,14 @@ textarea { min-height: 88px; resize: vertical; }
 .role-card img { width: 64px; height: 64px; }
 .role-card .sig { font-size: .85rem; color: var(--brass); }
 
+.traits { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 480px) { .traits { grid-template-columns: 1fr; } }
+.trait { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.trait.sig { border-color: color-mix(in srgb, var(--brass) 55%, var(--line)); }
+.trait-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.trait-name { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.15; color: var(--brass); }
+.trait:not(.sig) .trait-name { font-family: var(--font-ui); font-size: 1.02rem; font-weight: 700; color: var(--fg); }
+.pill.ready { background: var(--slime); color: var(--slime-ink); } .pill.used { background: #555; color: #ddd; }
 .secret { border: 1px dashed var(--brass); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .vote-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; border-radius: 10px; min-height: 50px; padding: 10px 14px; font-size: 1rem; background: var(--panel-2); }
 .vote-opt.on { background: var(--slime); color: var(--slime-ink); border-color: var(--slime); font-weight: 700; }
@@ -986,10 +994,22 @@ function draftPanel(me) {
 
 function secretPanel(me) {
   const R = ROLES[me.role];
+  const inPlay = S.game && S.game.phase === "play";
+  const ready = !inPlay || sigReady(me);
   return det("secrets",
-    h("summary", null, "Your secrets"),
+    h("summary", null, "Your rat & secret"),
     h("div", { class: "secret" }, h("div", { class: "label" }, "Secret goal (only you see this)"), h("div", null, me.goal)),
-    h("div", { class: "small muted" }, `Habit: ${me.habit}. Signature: ${R.sig}, once per act. ${R.sigText}`));
+    h("div", { class: "traits" },
+      h("div", { class: "trait sig" },
+        h("div", { class: "trait-head" },
+          h("span", { class: "label" }, "Signature move"),
+          h("span", { class: "pill " + (ready ? "ready" : "used") }, inPlay ? (ready ? "Ready" : "Used this act") : "Once per act")),
+        h("div", { class: "trait-name" }, R.sig),
+        h("div", null, R.sigText)),
+      h("div", { class: "trait" },
+        h("div", { class: "trait-head" }, h("span", { class: "label" }, "Bad habit"), h("span", { class: "small muted" }, "everyone knows")),
+        h("div", { class: "trait-name" }, me.habit),
+        h("div", { class: "small muted" }, "The game master springs it on you now and then. Play along."))));
 }
 
 /* The crew assembles: everyone who has dealt in stands in a half-circle around an open

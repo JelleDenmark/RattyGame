@@ -47,7 +47,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
     await page.locator(".role-card").nth(i % 2).click();
     await page.fill("#rat-name", ["Squeakus", "Gristlewick", "Nibbs"][i]);
     await page.getByRole("button", { name: "Keep this rat" }).click();
-    await page.getByText("Your secrets").waitFor();
+    await page.getByText("Your rat & secret").waitFor();
   }
   const roles = await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")));
   const chosen = Object.entries(roles).filter(([k]) => k.includes("/rats/")).map(([, v]) => v.role);
