@@ -427,7 +427,7 @@ THE ADVENTURE: "The Rattyfock Job", one evening, about ${TARGET_TURNS} turns in 
   * Sluice Gate: fast, the party skips the Drain-Warden, but loud (Alarm +2) and the water rises: a flood hazard next turn.
   * Front gate with Moe's passes: one rat must bluff the guard (a hard check). Success: they walk in disguised (Alarm -1, skip the Drain-Warden). Failure: a fight at the gate (Alarm +1).
 - Act 2, The Drain Fort (turns 5-10): the Drain-Warden (unless skipped). A Rat-Catcher nets one rat. PARTY CALL: rescue now (a fight, Alarm +1, everyone stays together) or push on (the netted rat must free itself alone next turn while the rest gain ground). The lever room: three levers must be pulled in the same turn by three different rats, or the room floods (1 damage each). They catch a Watch-Whelp called Pip. PARTY CALL: question him (he reveals the Golem's weak spot: rusted hinges), recruit him (he joins as an ally in act 3 and distracts the Sergeant), or let him go (Alarm -1 now, but he warns the Watch and the Sergeant waits in act 3).
-- Act 3, The Cheese Vault (turns 11-${TARGET_TURNS}): the Grate-Golem guards the cheese while a Watch-Sergeant blows his horn for whelps; Pip's fate pays off here. The Golem has CRACKS (see GAME STATE): the page removes them when attacks on it succeed, and it only collapses at 0. Describe its damage, never decide that it falls. Once it is down and the rats hold the cheese, make the FINAL PARTY CALL: give it back to MD Rattyfock and get paid, eat it, or sell it to the Watch for a pardon.
+- Act 3, The Cheese Vault (turns 11-${TARGET_TURNS}): the Grate-Golem guards the cheese while a Watch-Sergeant blows his horn for whelps; Pip's fate pays off here. The Golem is on stage for all of act 3 and has CRACKS (see GAME STATE): the page removes them when attacks on it succeed, and it only collapses at 0. Describe its damage, never decide that it falls, and never make the final call while it stands. The turn it collapses, the rats reach the cheese: make the FINAL PARTY CALL: give it back to MD Rattyfock and get paid, eat it, or sell it to the Watch for a pardon.
 
 RULES
 - Health 0-${MAX_HP}. At 0 a rat is DOWNED, never dead: it can only whisper, crawl or watch until another rat revives it (an action) or the Bone-Priest uses Raise.
@@ -435,7 +435,7 @@ RULES
 - Spotlight: every rat gets at least one sentence by name in every narration. Call rats by their names; the keys r1, r2... are only for the JSON.
 - Bad habits: once per act, spring each rat's habit on them as a complication at an awkward moment.
 - Checks: the page rolls d20 + bonuses against a difficulty (DC): 5 easy, 10 ordinary risk, 15 guarded, opposed or complicated, 18 heroic. Natural 20: spectacular. Natural 1: disaster, with a joke. You never invent rolls.
-- Alarm 0-5: the page raises it for loud moves and botched sneaking, and lowers it for quiet successes. At 3+ every check is 2 harder. At 5 the Muster-Captain's reinforcements arrive: keep one extra foe on stage.
+- Alarm 0-5: the page raises it for loud moves and botched sneaking, and lowers it for quiet successes; it drops by 2 when a new act begins (the party slips away). At 3+ every check is 2 harder. At 5 the Muster-Captain's reinforcements arrive: keep one extra foe on stage.
 - Only these creatures may appear on stage, because each has a picture. FOES: ${Object.entries(FOES).map(([k, v]) => k + " = " + v).join("; ")}. NPC RATS: ${Object.entries(NPCS).map(([k, v]) => k + " = " + v).join("; ")}. Humans and anything else may only be heard or mentioned off-stage.
 - Party calls: only at the planned forks, never on the turn right after a call. Each option must lead somewhere concretely different, and the consequence must show within two turns. Rats who were outvoted may "go rogue" the next turn: act against the decision, alone and at risk.
 - Secret goals are listed only so you can open chances for each rat. NEVER mention, hint at or narrate any rat's goal, secret loot or progress towards it, and never steer outcomes towards or against a goal.
@@ -520,19 +520,24 @@ function applyNarration(out, keys, ctx = {}) {
   let story = clamp(Math.round(Number(out.alarm) || 0), -1, 1);
   let alarmDelta = (ctx.diceAlarm || 0) + story;
   if (ctx.noAlarm && alarmDelta > 0) alarmDelta = 0;
-  const alarm = clamp((g.alarm || 0) + alarmDelta, 0, 5);
   const act = clamp(Math.round(Number(out.act) || g.act), g.act, 3);
+  if (act > g.act) alarmDelta -= 2;            // a new act: the party slips away
+  const alarm = clamp((g.alarm || 0) + alarmDelta, 0, 5);
   let present = (Array.isArray(out.present) ? out.present : [])
     .filter(c => c && typeof c.art === "string" && (own(FOES, c.art) || own(NPCS, c.art)))
     .slice(0, 5)
     .map(c => ({ art: c.art, name: str(c.name, 28) || (FOES[c.art] || NPCS[c.art]).split(" (")[0], hp: ["fresh", "hurt", "beaten"].includes(c.hp) ? c.hp : "fresh", side: own(FOES, c.art) ? "foe" : "npc" }));
   const boss = ctx.boss || g.boss || { cracks: BOSS_CRACKS };
+  if (act === 3 && !present.some(c => c.art === BOSS)) { // the Golem guards the vault all through act 3
+    if (present.length >= 5) present.pop();
+    present.push({ art: BOSS, name: "Grate-Golem", hp: "fresh", side: "foe" });
+  }
   present = present.map(c => c.art === BOSS ? Object.assign(c, { hp: boss.cracks <= 0 ? "beaten" : boss.cracks < BOSS_CRACKS ? "hurt" : c.hp }) : c);
   let partyCall = null;
   const pc = out.partyCall;
   if (ctx.allowCall && pc && typeof pc === "object" && Array.isArray(pc.options)) {
     const opts = pc.options.map(o => str(o, 60)).filter(Boolean).slice(0, 4);
-    const final = pc.final === true && act === 3;
+    const final = pc.final === true && act === 3 && boss.cracks <= 0;
     if (opts.length >= 2 && (pc.final !== true || final)) partyCall = { question: str(pc.question, 160) || "What does the party do?", options: opts, final };
   }
   if (ctx.forceFinal && !(partyCall && partyCall.final)) partyCall = { question: "The Grand Cheese is yours. What do you do with it?", options: ["Give it back to MD Rattyfock", "Eat it", "Sell it to the Watch"], final: true };
@@ -644,7 +649,7 @@ async function rollTurn(keys, rats, acted) {
   }).join("\n");
   const sigUsers = acted.filter(r => r.action.sig && sigReady(r)).map(r => r.uid);
   const sigRoles = sigUsers.map(u => rats.find(r => r.uid === u).role);
-  const judge = acted.filter(r => !sigUsers.includes(r.uid));
+  const judge = acted;   // signature moves are judged for noise and target, but never roll
 
   // 1) which actions need dice? (a short prompt: no story outline, no secrets)
   let checks = [];
@@ -663,7 +668,7 @@ Roles are good at: ${Object.values(ROLES).map(r => r.name + ": " + r.good.join("
 MOVES THIS TURN
 ${actionLines}
 
-Judge only these rat keys: ${judge.map(r => keys[r.uid]).join(", ")}. A move needs a check if it is risky or opposed and failure would be interesting; safe, trivial or purely talky moves need none. Downed rats can only do tiny things.
+Judge only these rat keys: ${judge.map(r => keys[r.uid]).join(", ")}. Moves marked USES SIGNATURE never roll (roll: false), but still give their noise and hits. A move needs a check if it is risky or opposed and failure would be interesting; safe, trivial or purely talky moves need none. Downed rats can only do tiny things.
 For each key give:
 - roll: true or false
 - dc: 5 easy, 10 ordinary risk, 15 guarded, opposed or complicated, 18 heroic. Use 15 against alert guards and for anything fiddly.
@@ -692,14 +697,18 @@ Reply with ONLY JSON: {"checks":[{"key":"rN","roll":true,"dc":10,"fits":false,"a
   }
   const dcMod = (g.alarm >= 3 ? 2 : 0) - (miasma ? 5 : 0);
   const boss = Object.assign({ cracks: BOSS_CRACKS }, g.boss);
-  const bossUp = onStage(g, BOSS) && boss.cracks > 0;
+  const bossUp = (g.act === 3 || onStage(g, BOSS)) && boss.cracks > 0;
+  const late = g.act === 3 && g.turn >= TARGET_TURNS + 1;   // running long: hits on the Golem count double
+  const crack = (n, uid) => { if (!bossUp || boss.cracks <= 0) return; boss.cracks -= n * (late ? 2 : 1); if (boss.cracks <= 0 && !finalBlow) finalBlow = uid; };
   let diceAlarm = 0, finalBlow = null;
   const rolls = [];
   for (const r of acted) {
     const c = ck(r.uid);
     if (sigUsers.includes(r.uid)) {
       rolls.push({ uid: r.uid, name: r.name, auto: true, reason: ROLES[r.role].sig, ok: true });
-      if (bossUp && (r.role === "rot-chemist" || r.role === "dire-rat")) { boss.cracks -= r.role === "rot-chemist" ? 2 : 1; if (boss.cracks <= 0 && !finalBlow) finalBlow = r.uid; }
+      if (r.role === "rot-chemist") crack(2, r.uid);            // Green Burst hits every foe
+      else if (c && c.hits === BOSS) crack(1, r.uid);
+      if (c && c.noise === "loud") diceAlarm += 1;
       continue;
     }
     if (helpers.has(r.uid)) { rolls.push({ uid: r.uid, name: r.name, helper: true, reason: str(c && c.reason, 50) || "helping", ok: true }); continue; }
@@ -718,13 +727,14 @@ Reply with ONLY JSON: {"checks":[{"key":"rN","roll":true,"dc":10,"fits":false,"a
     if (c.noise === "loud") diceAlarm += 1;
     else if (c.noise === "quiet") diceAlarm += (ok && !warded) ? -1 : 1;
     if (r.action.rogue && !ok) diceAlarm += 1;
-    if (bossUp && c.hits === BOSS && ok && !warded && boss.cracks > 0) { boss.cracks -= die === 20 ? 2 : 1; if (boss.cracks <= 0 && !finalBlow) finalBlow = r.uid; }
+    if (c.hits === BOSS && ok) crack(die === 20 ? 2 : 1, r.uid);
   }
-  diceAlarm = clamp(diceAlarm, -1, 2);
+  diceAlarm = clamp(diceAlarm, -2, 1);   // noise raises it at most 1 a turn; quiet work can win back 2
+  if (g.act === 3 && g.turn >= TARGET_TURNS + 6 && boss.cracks > 0) { boss.cracks = 0; boss.buckled = true; }   // safety: the evening must end
   if (miasma && diceAlarm > 0) diceAlarm = 0;
   boss.cracks = Math.max(0, boss.cracks);
   if (finalBlow) boss.finalBlow = finalBlow;
-  return { turn: g.turn, rolls, actionLines, sigUsers, sigRoles, diceAlarm, boss, finalBlow, bossWasUp: bossUp };
+  return { turn: g.turn, rolls, actionLines, sigUsers, sigRoles, diceAlarm, boss, finalBlow, bossWasUp: bossUp, late };
 }
 
 async function resolveActions() {
@@ -750,10 +760,10 @@ async function resolveActions() {
   if (afterCall) notes.push(`The party decided last turn: "${g.lastDecision.choice}". Play it out now, with its price. No party call this turn.`);
   if (newcomers.length && g.turn > 1) notes.push(`NEW RATS joining this turn (introduce them arriving, a line each): ${newcomers.map(r => keys[r.uid]).join(", ")}.`);
   if (P.diceAlarm) notes.push(`The page moved the Alarm by ${P.diceAlarm > 0 ? "+" : ""}${P.diceAlarm} for this turn's noise.`);
-  if (P.bossWasUp) notes.push(P.boss.cracks <= 0 ? `The Grate-Golem has no cracks left: it collapses this turn${P.finalBlow ? `, and ${keys[P.finalBlow]} lands the final blow` : ""}.` : `The Grate-Golem has ${P.boss.cracks} of ${BOSS_CRACKS} cracks left; it cannot fall this turn.`);
+  if (P.bossWasUp) notes.push(P.boss.cracks <= 0 ? `The Grate-Golem has no cracks left: it collapses this turn${P.boss.buckled ? " under its own weight" : ""}${P.finalBlow ? `, and ${keys[P.finalBlow]} lands the final blow` : ""}. The rats reach the Grand Cheese: make the FINAL party call this turn.` : `The Grate-Golem has ${P.boss.cracks} of ${BOSS_CRACKS} cracks left; it cannot fall this turn and there is no final call yet.`);
   if (P.sigRoles.includes("plague-bearer")) notes.push("Miasma is active: foes retch, every check was 5 easier, and the Alarm can't rise.");
-  const forceFinal = g.act === 3 && g.turn >= TARGET_TURNS + 4;
-  if (g.act === 3 && g.turn >= TARGET_TURNS + 1) notes.push("PACING: the evening is running long. Bring the rats to the cheese and make the FINAL party call this turn.");
+  const forceFinal = g.act === 3 && P.boss.cracks <= 0;
+  if (P.late && P.boss.cracks > 0) notes.push("PACING: the evening is running long. Bring the Golem fight to a head: every hit on it now counts double.");
   else if (g.turn >= 12 && g.act < 3) notes.push("PACING: start act 3 now.");
   else if (g.turn >= 6 && g.act < 2) notes.push("PACING: move into act 2 now.");
   const absent = rats.filter(r => !actedThisTurn(r)).map(r => r.uid);
@@ -870,7 +880,7 @@ function header() {
   const g = S.game;
   const right = g && g.phase === "play" ? h("div", { class: "stack", style: "gap:4px;align-items:flex-end" },
     h("div", { class: "label" }, `Act ${g.act} · Turn ${g.turn}`),
-    h("div", { class: "alarm", title: "Alarm: how alert the Watch is" }, h("span", { class: "small muted" }, "Alarm"),
+    h("div", { class: "alarm", title: "Alarm: how alert the Watch is" }, h("span", { class: "small muted" }, `Alarm ${g.alarm}/5`),
       h("div", { class: "pips", role: "img", "aria-label": `Alarm ${g.alarm} of 5` }, [1, 2, 3, 4, 5].map(i => h("span", { class: "pip" + (i <= g.alarm ? " on" : "") }))))) : null;
   return h("div", { class: "top" },
     h("div", null, h("h1", null, "RattyGame"), h("div", { class: "sub" }, g ? "The Rattyfock Job" : "An adventure under the city. Claude is your game master.")),

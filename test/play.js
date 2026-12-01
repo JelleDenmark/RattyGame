@@ -109,10 +109,22 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
   check(t4.scene.present.some(c => c.art === "grate-golem"), "the Golem is on stage");
   await J.screenshot({ path: path.join(OUT, "6b-golem.png"), fullPage: true });
   // turn 5: attacks crack the Golem; the GM makes the final call
-  await actAll(5);
+  // keep hitting the Golem: the final call only comes once it has fallen
+  let t = 5;
+  const cheese = () => J.getByText("What do you do with the Grand Cheese?").first().isVisible();
+  while (!(await cheese()) && t < 14) {
+    const before = Object.entries(await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")))).find(([k]) => /^games\/[^/]+$/.test(k))[1];
+    if (t > 5) check(!(before.scene.partyCall && before.scene.partyCall.final) || before.boss.cracks <= 0, "no final call while the Golem stands (turn " + t + ")");
+    await actAll(t);
+    await J.waitForFunction(n => { const d = JSON.parse(localStorage.getItem("fake-db")); const g = Object.entries(d).find(([k]) => /^games\/[^/]+$/.test(k))[1]; return g.turn === n + 1 && g.status === "actions"; }, t, { timeout: 15000 });
+    await J.waitForTimeout(300);
+    t++;
+  }
   await J.getByText("What do you do with the Grand Cheese?").first().waitFor({ timeout: 15000 });
+  const tEnd = Object.entries(await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")))).find(([k]) => /^games\/[^/]+$/.test(k))[1];
+  check(tEnd.boss.cracks === 0 && tEnd.boss.finalBlow, "the final call came after the Golem fell (final blow recorded)");
   const t5 = Object.entries(await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")))).find(([k]) => /^games\/[^/]+$/.test(k))[1];
-  check(t5.boss && t5.boss.cracks < 4, "successful hits remove Golem cracks: " + (t5.boss && t5.boss.cracks) + " left");
+  check(t5.boss && t5.boss.cracks < 4, "successful hits removed Golem cracks");
   check(t5.lastRolls.rolls.some(r => r.dice && r.bonus >= 4) || t5.lastRolls.rolls.some(r => r.helper), "help gives +4");
   for (const p of players) { const page = pages[p]; await page.getByText("What do you do with the Grand Cheese?").waitFor(); await page.getByRole("button", { name: /Eat it/ }).click(); await page.getByRole("button", { name: "Cast my vote" }).click(); }
   await J.getByText("Secret goals revealed").waitFor({ timeout: 15000 });

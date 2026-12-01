@@ -83,7 +83,7 @@
     if (t === 1) base.hp = { r1: -2, r2: -9 };
     if (t === 2) base.partyCall = { question: "How do you get into the fort?", options: ["Overflow Pipe", "Sluice Gate", "Front gate with passes"], final: false };
     if (t === 4) { base.partyCall = { question: "A call right after a call (must be ignored)", options: ["A", "B"], final: false }; base.present.push({ art: "grate-golem", name: "The Golem", hp: "fresh" }); }
-    if (t === 5) base.partyCall = { question: "What do you do with the Grand Cheese?", options: ["Give it to Rattyfock", "Eat it", "Sell it to the Watch"], final: true };
+    if (t >= 5) base.partyCall = { question: "What do you do with the Grand Cheese?", options: ["Give it to Rattyfock", "Eat it", "Sell it to the Watch"], final: true };
     if (t === 3) base.revived = ["r2"];
     return base;
   }

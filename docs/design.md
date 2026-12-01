@@ -140,6 +140,20 @@ Changes:
   story, the crew list is compact with coloured health, vote options are big cards with a clear
   "you voted" line, and the host's "Move on" sits quietly below the crew.
 
+## Changes after playtest 2 (2026-12-01)
+
+A second Sonnet agent replayed a full 4-player game on the new prompts (17 turns). Confirmed:
+no secret leaked, party-call prices showed in the story, help decided 3 of 11 assisted rolls,
+every failure cost something, no crashes. Still wrong, now fixed:
+- **The boss could be skipped**: the pacing note forced the final call with the Golem at 1 crack.
+  Now the final call is only accepted once the Golem has fallen, and the page forces it that turn.
+  The Golem is on stage for all of act 3. When the evening runs long (act 3, turn 16+) hits on it
+  count double; at turn 21 it buckles, so the game always ends.
+- **The Alarm still pinned at 5 by turn 6.** Noise now raises it at most 1 a turn, quiet successes
+  can lower it by up to 2, and it drops by 2 when a new act begins. The header shows the number.
+- **Signatures did nothing to the boss**: signature moves are now judged for what they hit, so any
+  signature aimed at the Golem cracks it, and a Ward-saved hit counts.
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,
