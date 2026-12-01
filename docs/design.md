@@ -21,16 +21,21 @@ it from the group's feedback and extend it into longer campaigns.
 
 Each role has a bonus on three kinds of action, one signature move (once per act), and a portrait.
 
-| Role | Art | Good at | Signature |
+| Role | Art | Good at | Signature (once per act, never rolls) |
 |---|---|---|---|
-| Dire-Rat (brawler) | dire-rat | smash, shove, take hits | Bulldoze: auto-hit, the party takes no damage this turn |
-| Bone-Priest (healer) | bone-priest | heal, rites, spook | Raise: revive a downed rat at full health |
-| Rot-Chemist (alchemist) | rot-chemist | brew, bomb, identify | Green Burst: hits every foe in the scene |
-| Rat-Piper (bard) | rat-piper | charm, lie, inspire | Pup Swarm: summon pups, the party gets +5 on the next roll |
-| Gnawer (rogue) | gnawer | sneak, chew through, steal | Gnaw Through: bypass any door, lock or cage |
-| Ward-Weaver (warder) | ward-weaver | shield, sense, dispel | Ward: one rat ignores the next hit |
-| Plague-Bearer (pest) | plague-bearer | sicken, gross out, endure | Miasma: every foe gets -5 on its next attack |
-| Gutter-Runt (scout) | gutter-runt | squeeze, scout, dodge | Lucky Runt: reroll any one die, anyone's |
+| Dire-Rat (brawler) | dire-rat | smash, shove, take hits | Bulldoze: a brute-force action succeeds and flattens what's in front |
+| Bone-Priest (healer) | bone-priest | heal, rites, spook | Raise: revive a downed rat at full health, or heal everyone fully |
+| Rot-Chemist (alchemist) | rot-chemist | brew, bomb, identify | Green Burst: every foe on stage takes a heavy hit |
+| Rat-Piper (bard) | rat-piper | charm, lie, inspire | Pup Swarm: every other rat gets +5 on its roll this turn |
+| Gnawer (rogue) | gnawer | sneak, chew through, steal | Gnaw Through: past any door, lock, cage, net or wall |
+| Ward-Weaver (warder) | ward-weaver | shield, sense, dispel | Ward: every failed roll in the party this turn becomes a narrow success |
+| Plague-Bearer (pest) | plague-bearer | sicken, gross out, endure | Miasma: no rat takes damage this turn and the Alarm can't rise |
+| Gutter-Runt (scout) | gutter-runt | squeeze, scout, dodge | Lucky Runt: every rat rolls two dice this turn and keeps the better |
+
+Numbers (Claude's call, tune after the first evening): health 6, damage capped at 3 a turn, revive
+to 3 health. Check = d20 + 3 if the action fits the role + 2 per helper, vs DC 5/10/15/18; natural
+20 always succeeds, natural 1 always fails. The page enforces the signature effects it can count
+(auto-success, +5, Ward, two dice, no damage, Alarm lock, Raise); the GM narrates the rest.
 
 MD Rattyfock and Draughtsman Moe are named NPCs (quest-giver and fixer), not player roles.
 Foes come only from the 13 slate-blue portraits. A foe without art cannot appear (CLAUDE.md rule).
@@ -95,15 +100,28 @@ the Watch's drain fort. Act 1: get in through the drains (Gutter-Watch, Sewer-Ho
 fort (Drain-Warden, Rat-Catcher, a trap or puzzle). Act 3: the boss, the Grate-Golem guarding the
 cheese, with the Watch-Sergeant calling whelps. The GM improvises inside this outline.
 
+## How a turn is resolved (as built)
+
+The last player to send their move resolves the turn on their own device (their click, so the
+consent prompt and the Claude usage are theirs); the host can "Move on" early. A lease on the game
+document stops two devices resolving at once. Two `sample` calls per action turn: a quick one that
+decides which actions need a check (DC, fits role, who helps whom), then the page rolls and shows
+the dice, then the narration call returns JSON that the page validates and clamps. Party calls
+are tallied by the page (tie: d20 roll-off), then one narration call. The final call asks for
+the epilogue plus a verdict on every secret goal; glory = 3 for the goal + 0-3 from the GM.
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,
 a running summary (the GM rewrites it each turn, kept short) and this turn's actions. The answer
 is JSON the page checks before saving: unknown foes or out-of-range numbers are dropped.
 
-Storage (`db`, shared): `games/{id}` (act, scene, foes, summary, turn, host), `games/{id}/rats/{user}`
-(role, name, health, signature used), `games/{id}/turns/{n}` (actions, rolls, narration).
-`room` only makes the page update live. Everything a late joiner needs is in `db`.
+Storage (`db`, shared, live via `onSnapshot`; no `room` needed): `meta/current` (which game),
+`games/{id}` (phase, act, turn, Alarm, scene, party health, summary; written by the resolver and
+host), `games/{id}/rats/{player}` (role, name, habit, goal, this turn's move; each player writes
+only their own), `games/{id}/claims/{role}` (who holds a role), `games/{id}/log/t{turn}`.
+Player id is `user.id()`, or a random id kept on the device when the platform gives none (it can
+withhold ids from editors outside the organization).
 
 ## Not in v0
 

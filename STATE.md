@@ -1,15 +1,26 @@
 # State (replaced each session)
 
-Updated 2026-12-01. Design agreed, nothing built yet.
+Updated 2026-12-01. **v0 built and tested with fake players; published, not yet played.**
 
-**Decided (Jesper, 2026-12-01):** turn-based play from each player's phone, 3-6 players, unique
-roles (draw two, keep one), WRAD's sewer world, grimy comedy, visible d20, downed but never dead,
-English, a one-shot evening first. Full answers and the design: `docs/design.md`.
+**Live:** https://claude.ai/artifact/NxoFsLGhedTG7dymfDVNqX (publish from `rattygame.html` with the 27 `art/wrad/*.svg` as files).
 
-**Decided (Claude):** 8 roles from the existing rat art so draw-two works with 6 players; the page
-rolls the dice, not the model; Discord pings wait (an Artifact can't post to Discord by itself).
+**What exists:** `rattygame.html` (the whole game, one page) plays "The Rattyfock Job": lobby,
+draw-two-keep-one roles, habits, secret goals, turns with visible d20s, party calls with
+roll-offs and going rogue, an epilogue that reveals goals and names a Rat of the Night.
+Design and numbers: `docs/design.md`. Art: `art/wrad/` (published alongside the page).
 
-**Added (Jesper, 2026-12-01):** bad habits, secret goals, party calls and the ending vote (`docs/design.md`). Real play will be spread out over days; build and test as a live evening first, then add a turn deadline and Discord pings.
+**Tested:** `node test/play.js` plays a full game with 3 fake players and a scripted game master
+(`test/fake-claude.js`): unique roles, art-less creatures dropped, damage cap, helpers, signatures,
+tie roll-off, go-rogue, ending. All pass. **Not tested:** the real game master's prompts (only
+run inside claude.ai) and real sharing permissions. The first real evening is the test.
 
-**Next:** build the first playable Artifact: lobby, role draw, the turn loop and act 1 of
-"The Rattyfock Job". Test it with fake players, then publish it for the group.
+**Decided (Jesper, 2026-12-01):** turn-based from each phone, 3-6 players, unique roles (draw two,
+keep one), WRAD's world, grimy comedy, visible d20, downed never dead, English, a one-shot first,
+bad habits, secret goals, party calls. Real play will be spread over days; tested as a live evening.
+
+**Known limits:** friends outside Jesper's claude.ai organization must be invited by email as
+**Editor** to save moves; read-aloud and voice input only work for people inside the organization,
+in desktop Chrome. Discord turn pings wait (an Artifact can't post to Discord itself).
+
+**Next:** Jesper plays a first evening and relays feedback. Then: turn deadline and Discord pings
+for spread-out play, balance from real play, a second adventure.

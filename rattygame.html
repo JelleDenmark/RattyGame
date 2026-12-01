@@ -1,0 +1,1049 @@
+<title>RattyGame</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya:ital,wght@0,400;0,600;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: one column like a damp scroll pinned to the sewer wall: scene on top, your move at the bottom. */
+:root {
+  --bg: #11150f;        /* sewer dark */
+  --panel: #1a2017;     /* wet brick */
+  --panel-2: #222a1e;
+  --line: #333d2e;
+  --fg: #e8e2cf;        /* bone white */
+  --muted: #a3a48c;
+  --slime: #9bd34a;     /* poison green: the one accent */
+  --slime-ink: #10170a;
+  --brass: #c9a24a;     /* dice, glory */
+  --rust: #d0654a;      /* damage, failure, alarm */
+  --slate: #7d90a6;     /* the Watch */
+  --font-display: "Pirata One", "UnifrakturCook", Georgia, serif;
+  --font-story: "Alegreya", Georgia, "Times New Roman", serif;
+  --font-ui: "Alegreya Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  background: var(--bg); color: var(--fg); font: 16px/1.45 var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 48px;
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h1 { font-size: 2.1rem; line-height: 1; }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.15rem; }
+p { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--slime); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+.label { font-size: .75rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* header */
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.top .sub { font-size: .85rem; color: var(--muted); }
+.alarm { display: flex; align-items: center; gap: 6px; }
+.alarm .pips { display: flex; gap: 3px; }
+.alarm .pip { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--rust); }
+.alarm .pip.on { background: var(--rust); }
+
+/* buttons */
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 10px 14px; font-weight: 700; min-height: 44px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--slime); color: var(--slime-ink); border-color: var(--slime); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: .5; cursor: default; filter: none; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 12px; font-size: .9rem; text-align: left; }
+.chip:hover { border-color: var(--slime); }
+.chip.on { border-color: var(--slime); background: color-mix(in srgb, var(--slime) 16%, transparent); }
+
+/* scene */
+.stage { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; }
+.creature { flex: 0 0 auto; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.creature .frame { width: 72px; height: 72px; border-radius: 10px; background: #0b0e0a; border: 1.5px solid var(--slate); display: grid; place-items: center; }
+.creature.npc .frame { border-color: var(--brass); }
+.creature.beaten img { opacity: .35; filter: grayscale(1); }
+.creature img { width: 64px; height: 64px; }
+.creature .nm { font-size: .78rem; line-height: 1.15; }
+.creature .st { font-size: .7rem; color: var(--muted); }
+.narration { font-family: var(--font-story); font-size: 1.08rem; line-height: 1.6; display: flex; flex-direction: column; gap: .8em; max-width: 65ch; }
+.speak { align-self: flex-start; }
+
+/* dice */
+.dice { display: flex; flex-direction: column; gap: 8px; }
+.die-row { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; }
+.d20 { width: 44px; height: 44px; display: grid; place-items: center; font: 700 1.05rem var(--font-ui); font-variant-numeric: tabular-nums;
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: var(--brass); color: #1b1407; }
+.d20.fail { background: var(--rust); color: #1d0b06; }
+.d20.ok { background: var(--slime); color: var(--slime-ink); }
+.d20.rolling { animation: wobble .5s linear infinite; }
+@keyframes wobble { 0% { transform: rotate(0) } 25% { transform: rotate(12deg) } 75% { transform: rotate(-12deg) } 100% { transform: rotate(0) } }
+@media (prefers-reduced-motion: reduce) { .d20.rolling { animation: none; } }
+.die-row .what { min-width: 0; }
+.die-row .res { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.res.ok { color: var(--slime); } .res.fail { color: var(--rust); }
+
+/* party */
+.party { display: flex; flex-direction: column; gap: 8px; }
+.rat { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; }
+.rat .face { width: 52px; height: 52px; border-radius: 8px; background: #0b0e0a; border: 1px solid var(--line); display: grid; place-items: center; }
+.rat .face img { width: 46px; height: 46px; }
+.rat.downed .face img { transform: rotate(90deg); opacity: .5; }
+.rat .who { min-width: 0; }
+.rat .who b { font-weight: 700; }
+.hearts { display: flex; gap: 2px; }
+.heart { width: 10px; height: 10px; border-radius: 2px; background: var(--rust); }
+.heart.off { background: transparent; border: 1px solid var(--line); }
+.tag { font-size: .75rem; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); white-space: nowrap; }
+.tag.done { border-color: var(--slime); color: var(--slime); }
+.tag.down { border-color: var(--rust); color: var(--rust); }
+
+/* forms */
+textarea, input[type=text] { width: 100%; background: #0e120c; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+textarea { min-height: 88px; resize: vertical; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.check input { margin-top: 4px; accent-color: var(--slime); width: 18px; height: 18px; flex: 0 0 auto; }
+.check.disabled { opacity: .5; }
+
+/* role cards */
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .roles { grid-template-columns: 1fr; } }
+.role-card { border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; background: var(--panel-2); display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.role-card.on { border-color: var(--slime); }
+.role-card img { width: 64px; height: 64px; }
+.role-card .sig { font-size: .85rem; color: var(--brass); }
+
+.secret { border: 1px dashed var(--brass); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.vote-opt { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; }
+.vote-opt .n { font-variant-numeric: tabular-nums; color: var(--muted); }
+.args { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.note { border-left: 3px solid var(--rust); padding: 6px 10px; background: color-mix(in srgb, var(--rust) 10%, transparent); border-radius: 4px; }
+.note.info { border-left-color: var(--slime); background: color-mix(in srgb, var(--slime) 8%, transparent); }
+details > summary { cursor: pointer; font-weight: 700; }
+details.panel:not([open]) { gap: 0; }
+.log-entry { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.thinking { display: flex; gap: 10px; align-items: center; }
+.thinking .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--slime); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25 } }
+@media (prefers-reduced-motion: reduce) { .thinking .dot { animation: none; } }
+.glory { font-variant-numeric: tabular-nums; color: var(--brass); font-weight: 700; }
+.hero-art { display: flex; gap: 4px; justify-content: center; }
+.hero-art img { width: 56px; height: 56px; }
+</style>
+
+<div class="wrap" id="app">
+  <div class="top">
+    <div>
+      <h1>RattyGame</h1>
+      <div class="sub">An adventure under the city. Claude is your game master.</div>
+    </div>
+  </div>
+  <div class="panel"><div class="thinking"><span class="dot"></span><span>Opening the sewer grate…</span></div></div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   RattyGame v0 — "The Rattyfock Job".
+   Source: github.com/JelleDenmark/RattyGame (rattygame.html, docs/design.md).
+   State lives in the `db` capability (see docs/design.md). The game master is
+   `sample`. The page, never the model, rolls the dice.
+   ================================================================ */
+
+const ART = k => "art/wrad/" + k + ".svg";
+const MAX_HP = 6;
+const MAX_PLAYERS = 6;
+const TARGET_TURNS = 12;
+
+const ROLES = {
+  "dire-rat":      { name: "Dire-Rat",      kind: "brawler",   good: ["smash", "shove", "take hits"],        sig: "Bulldoze", sigText: "Your brute-force action succeeds, no roll, and flattens whatever is in front of you.", auto: true },
+  "bone-priest":   { name: "Bone-Priest",   kind: "healer",    good: ["heal", "rites", "spook"],             sig: "Raise", sigText: "Revive a downed rat at full health, or heal every rat fully if nobody is down.", auto: true },
+  "rot-chemist":   { name: "Rot-Chemist",   kind: "alchemist", good: ["brew", "bomb", "identify"],           sig: "Green Burst", sigText: "A flask of rot bursts: no roll, and every foe on stage takes a heavy hit.", auto: true },
+  "rat-piper":     { name: "Rat-Piper",     kind: "bard",      good: ["charm", "lie", "inspire"],            sig: "Pup Swarm", sigText: "A swarm of pups answers your pipe: every other rat gets +5 on their roll this turn.", auto: true, othersBonus: 5 },
+  "gnawer":        { name: "Gnawer",        kind: "rogue",     good: ["sneak", "chew through", "steal"],     sig: "Gnaw Through", sigText: "Chew through any door, lock, cage, net or wall. No roll.", auto: true },
+  "ward-weaver":   { name: "Ward-Weaver",   kind: "warder",    good: ["shield", "sense", "dispel"],          sig: "Ward", sigText: "A woven ward: every failed roll in the party this turn becomes a narrow success.", auto: true, wardAll: true },
+  "plague-bearer": { name: "Plague-Bearer", kind: "pest",      good: ["sicken", "gross out", "endure"],      sig: "Miasma", sigText: "Foes retch and stagger: no rat takes damage this turn and the Alarm can't go up.", auto: true },
+  "gutter-runt":   { name: "Gutter-Runt",   kind: "scout",     good: ["squeeze", "scout", "dodge"],          sig: "Lucky Runt", sigText: "Every rat rolls two dice this turn and keeps the better one.", auto: true, advantageAll: true },
+};
+const FOES = {
+  "gutter-watch": "Gutter-Watch (spear guard)", "sewer-hound": "Sewer-Hound (attack dog)", "watch-whelp": "Watch-Whelp (nervous young recruit)",
+  "watch-sergeant": "Watch-Sergeant (blows a horn to call whelps)", "drain-warden": "Drain-Warden (tower-shield guard)",
+  "rat-catcher": "Rat-Catcher (pole and net)", "culvert-knight": "Culvert-Knight (full plate, sword)", "sluice-bulwark": "Sluice-Bulwark (huge, sluice-gate shield)",
+  "muster-captain": "Muster-Captain (banner, summons more guards)", "plague-doctor": "Plague-Doctor (beak mask, poison vials)",
+  "grate-golem": "Grate-Golem (animated iron sewer grate; the boss)", "dray-ogre": "Dray-Ogre (hulking brute with a club)", "midden-hag": "Midden-Hag (hooded crone, poisons)",
+};
+const NPCS = {
+  "md-rattyfock": "MD Rattyfock (sewer surgeon and crime boss of the Lower Drains; pompous, gives terrible medical advice)",
+  "draughtsman-moe": "Draughtsman Moe (Rattyfock's fixer and forger)",
+  "pup": "a pup (tiny baby rat)", "brood-mother": "Brood-Mother (enormous rat matriarch)",
+  "corpse-glutton": "Corpse-Glutton (bloated scavenger rat)", "press-kin": "Press-Kin (rat who braces walls, a lookout)",
+};
+const HABITS = [
+  "Steals anything shiny", "Faints at the sight of blood", "Can't resist cheese, ever", "Licks things to identify them",
+  "Hums loudly when nervous", "Hoards buttons and counts them out loud", "Terrified of cats, even drawings of cats",
+  "Must announce their full lineage to strangers", "Sneezes in the dark", "Picks fights with bigger things",
+  "Can't keep a secret", "Collects teeth, not always their own",
+];
+const GOALS = [
+  "Take the first bite of the Grand Cheese before anyone else does.",
+  "Make sure the Watch-Whelp ends up on the party's side.",
+  "Pocket something valuable from the Drain Fort, and keep it to yourself.",
+  "Get the Alarm all the way to 5 at least once. Chaos is art.",
+  "Finish the job without the Alarm ever going above 2.",
+  "Make sure the Grand Cheese goes back to MD Rattyfock.",
+  "Make sure the party eats the Grand Cheese.",
+  "Make sure the party sells the Grand Cheese to the Watch.",
+  "Land the final blow on the Grate-Golem yourself.",
+  "Revive or rescue another rat at least once.",
+  "Talk a member of the Watch into switching sides.",
+  "Be the last rat standing in a fight.",
+];
+
+/* ---------------- small helpers ---------------- */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else if (k === "checked") el.checked = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const img = (k, alt) => h("img", { src: ART(k), alt: alt || "", width: 64, height: 64 });
+const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+const d20 = () => 1 + rnd(20);
+const pick = arr => arr[rnd(arr.length)];
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const str = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+/* ---------------- runtime ---------------- */
+const S = {
+  db: null, user: null, sample: null, tts: null, dict: null,
+  me: null,            // this player's id
+  names: {},           // id -> display name (resolved, never stored)
+  gameId: null, game: null, rats: [], log: [],
+  loaded: false, loadSlow: false, err: null,
+  busy: null,          // what this page is doing right now (resolving)
+  draft: store.get("rg-draft") || "",
+  drafting: {},        // local draft UI state
+  speaking: false,
+  open: {},            // which <details> are open
+};
+const det = (id, ...kids) => h("details", { class: "panel", open: !!S.open[id], ontoggle: e => { S.open[id] = e.target.open; } }, ...kids);
+let unsub = [];
+
+async function boot() {
+  const C = window.claude;
+  if (!C || !C.use) { S.err = "offline"; render(); return; }
+  [S.db, S.user, S.sample, S.tts, S.dict] = await Promise.all(
+    ["db", "user", "sample", "tts", "dictation"].map(n => C.use(n).catch(() => null)));
+  if (!S.db) { S.err = "nodb"; render(); return; }
+  let id = S.user ? await S.user.id() : null;
+  if (!id) { // outside editors can have no id: keep a stable id for this device
+    id = store.get("rg-pid");
+    if (!id) { id = "dev-" + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 14); store.set("rg-pid", id); }
+  }
+  S.me = id;
+  if (S.tts) S.tts.onState(({ state }) => { S.speaking = state !== "idle"; renderSpeak(); });
+  if (S.dict) {
+    S.dict.onFinal(({ text }) => { S.draft = (S.draft ? S.draft.trimEnd() + " " : "") + text; store.set("rg-draft", S.draft); const ta = document.getElementById("action-text"); if (ta) ta.value = S.draft; });
+    S.dict.onState(({ state }) => { S.listening = state !== "idle"; const b = document.getElementById("mic"); if (b) b.textContent = S.listening ? "Stop" : "Speak"; });
+  }
+  const slow = setTimeout(() => { if (!S.loaded) { S.loadSlow = true; render(); } }, 10000);
+  S.db.doc("meta/current").onSnapshot(snap => {
+    clearTimeout(slow);
+    const gid = snap.exists ? snap.data().gameId : null;
+    if (gid !== S.gameId) watchGame(gid);
+    if (!gid) { S.loaded = true; render(); }
+  }, e => { clearTimeout(slow); S.err = e.code; render(); });
+}
+
+function watchGame(gid) {
+  unsub.forEach(u => u()); unsub = [];
+  S.gameId = gid; S.game = null; S.rats = []; S.log = [];
+  if (!gid) return;
+  const g = S.db.doc("games/" + gid);
+  unsub.push(g.onSnapshot(s => { S.game = s.exists ? s.data() : null; S.loaded = true; render(); }, e => { S.err = e.code; render(); }));
+  unsub.push(g.collection("rats").onSnapshot(s => { S.rats = s.docs.map(d => d.data()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)); resolveNames(); render(); }, e => { S.err = e.code; render(); }));
+  unsub.push(g.collection("log").orderBy("turn", "desc").limit(30).onSnapshot(s => { S.log = s.docs.map(d => d.data()); render(); }, () => {}));
+}
+
+async function resolveNames() {
+  if (!S.user) return;
+  const ids = S.rats.map(r => r.uid).filter(id => !(id in S.names) && !id.startsWith("dev-"));
+  if (!ids.length) return;
+  try { const ps = await S.user.profiles(ids); for (const id of ids) S.names[id] = (ps[id] && ps[id].name) || ""; render(); } catch {}
+}
+const playerName = uid => uid === S.me ? "you" : (S.names[uid] || "");
+
+/* ---------------- derived state ---------------- */
+const G = () => S.game;
+const myRat = () => S.rats.find(r => r.uid === S.me);
+const activeRats = () => S.rats.filter(r => r.role && r.name);
+const partyOf = uid => { const p = (G() && G().party && G().party[uid]) || {}; return { hp: p.hp == null ? MAX_HP : p.hp, sigAct: p.sigAct || 0 }; };
+const isHost = () => G() && G().host === S.me;
+const actedThisTurn = r => r.action && r.action.turn === G().turn;
+const call = () => (G() && G().scene && G().scene.partyCall) || null;
+const sigReady = r => partyOf(r.uid).sigAct !== G().act;
+
+/* ---------------- db writes ---------------- */
+const gref = () => S.db.doc("games/" + S.gameId);
+const rref = uid => gref().collection("rats").doc(uid);
+
+async function newGame() {
+  const id = "g" + Date.now().toString(36);
+  await S.db.doc("games/" + id).set({
+    id, createdAt: Date.now(), host: S.me, phase: "lobby", status: "actions", act: 1, turn: 0, alarm: 0,
+    scene: null, party: {}, summary: "", lastRolls: null, usedGoals: [],
+  });
+  await S.db.doc("meta/current").set({ gameId: id, at: Date.now() });
+}
+
+async function joinGame() {
+  const taken = new Set(S.rats.map(r => r.role).filter(Boolean));
+  const offered = new Set(S.rats.filter(r => !r.role).flatMap(r => r.offer || []));
+  const free = Object.keys(ROLES).filter(k => !taken.has(k));
+  // prefer roles nobody else is looking at, so two players rarely want the same one
+  const fresh = shuffle(free.filter(k => !offered.has(k)));
+  const offer = fresh.concat(shuffle(free.filter(k => offered.has(k)))).slice(0, 2);
+  const usedGoals = new Set(S.rats.map(r => r.goal));
+  const goal = pick(GOALS.filter(g => !usedGoals.has(g)).length ? GOALS.filter(g => !usedGoals.has(g)) : GOALS);
+  await rref(S.me).set({ uid: S.me, joinedAt: Date.now(), offer, role: null, name: "", habit: pick(HABITS), habitRerolled: false, goal, action: null });
+}
+
+async function claimRole(role) {
+  const claim = gref().collection("claims").doc(role);
+  const lease = await claim.acquire({ holder: S.me, ttlMs: 4000 });
+  if (!lease.acquired) throw new Error("Someone is grabbing that role right now. Try again in a moment.");
+  const snap = await claim.get();
+  const owner = snap.exists ? snap.data().uid : null;
+  if (owner && owner !== S.me) throw new Error("Another rat just took that role.");
+  await claim.set({ uid: S.me, at: Date.now() });
+}
+
+async function keepRat(role, name) {
+  await claimRole(role);
+  await rref(S.me).update({ role, name: str(name, 24) });
+}
+
+/* If someone grabbed one of my offered roles first, deal me a fresh one. */
+let offerBusy = false;
+async function refreshOffer() {
+  const me = myRat(); if (!me || me.role || offerBusy) return;
+  const taken = new Set(S.rats.filter(r => r.uid !== S.me).map(r => r.role).filter(Boolean));
+  if (!(me.offer || []).some(k => taken.has(k))) return;
+  const keep = me.offer.filter(k => !taken.has(k));
+  const free = shuffle(Object.keys(ROLES).filter(k => !taken.has(k) && !keep.includes(k)));
+  const offer = keep.concat(free).slice(0, 2);
+  if (offer.join() === me.offer.join()) return;
+  offerBusy = true;
+  try { await rref(S.me).update({ offer }); } finally { offerBusy = false; }
+}
+
+async function submitAction(a) {
+  await rref(S.me).update({ action: Object.assign({ turn: G().turn, at: Date.now() }, a) });
+  S.draft = ""; store.set("rg-draft", "");
+}
+
+/* ================================================================
+   GAME MASTER
+   ================================================================ */
+const GM_BRIEF = () => `You are the Game Master of RattyGame, a tabletop role-playing game for a group of friends, played turn by turn on their phones.
+Tone: grimy comedy. Funny and gross, a bit Terry Pratchett; the stakes are real but expect jokes. English, present tense. PG-13: gross-out is fine, violence is cartoonish.
+
+WORLD: the sewers under a human city, seen from rat height. The rats are the heroes. The enemy is the Watch: the humans' drain guards and their beasts.
+
+THE ADVENTURE: "The Rattyfock Job", one evening, about ${TARGET_TURNS} turns in 3 acts. Improvise inside this outline.
+- Hook (opening): MD Rattyfock, sewer surgeon and crime boss of the Lower Drains, summons the party to his clinic (a rusted bathtub full of instruments). The Watch confiscated the Grand Cheese (a forty-year-old wheel as big as a cartwheel, sacred to every rat) and keeps it in the Drain Fort at the Sluice. He pays 100 buttons each. His fixer Draughtsman Moe offers a scribbled map and forged Watch passes.
+- Act 1, The Drains (about turns 1-3): the journey; a Gutter-Watch patrol at the Great Grate; a Sewer-Hound sniffing around. Ends with a PARTY CALL on the way into the fort: the Overflow Pipe (sneaky, tight, slow), the Sluice Gate (fast, loud, flood risk), or the front gate with Moe's forged passes (talk).
+- Act 2, The Drain Fort (about turns 4-8): a Drain-Warden; a Rat-Catcher nets one rat (PARTY CALL: rescue now, or push on and come back); a flooded lever room with three levers that need several rats at once; they catch a Watch-Whelp called Pip (PARTY CALL: question him, recruit him, or let him go). High Alarm means the Muster-Captain musters more guards for act 3.
+- Act 3, The Cheese Vault (about turns 9-${TARGET_TURNS}): the Grate-Golem guards the cheese while a Watch-Sergeant blows his horn for whelps. Pip returns and helps if he was treated well, betrays them if not. Ways through: fight, flood the vault via the sluice, rust or melt the Golem with rot. Once the rats hold the cheese, make the FINAL PARTY CALL: give it back to MD Rattyfock and get paid, eat it, or sell it to the Watch for a pardon.
+
+RULES
+- Each rat has a role, a bad habit (use it to cause trouble now and then, for laughs) and health 0-${MAX_HP}. At 0 a rat is DOWNED, never dead: it can only whisper, crawl or watch until another rat revives it (an action) or the Bone-Priest uses Raise. If every rat is downed, they wake up in a Watch cell and the story goes on from there, Alarm 5.
+- Spotlight: in every narration, every rat gets at least one sentence by name. Always call rats by their names; the keys r1, r2... are only for the JSON fields. A rat whose player did not act this turn hesitates, dithers or follows its habit.
+- Checks: the page rolls d20 + bonuses against a difficulty (DC): 5 easy, 10 normal, 15 hard, 18 heroic. Natural 20: spectacular. Natural 1: disaster, with a joke. You never invent rolls.
+- Alarm 0-5: how alert the Watch is. Loud, violent or botched actions raise it; clever quiet ones can lower it. At 3+ patrols double. At 5 the whole fort hunts the party.
+- Only these creatures may appear on stage, because each has a picture. FOES: ${Object.entries(FOES).map(([k, v]) => k + " = " + v).join("; ")}. NPC RATS: ${Object.entries(NPCS).map(([k, v]) => k + " = " + v).join("; ")}. Humans and anything else may only be heard or mentioned off-stage.
+- Party calls: when a choice changes the path for everyone, ask the whole party a question with 2-4 short options. Use the planned forks in the outline, and rarely anything else. A party-call turn has no individual actions; the turn after it plays out the decision. Rats who were outvoted may "go rogue" in the next turn: act against the decision, alone and at risk.
+- Secret goals: each rat has one. Give every rat chances to pursue theirs, but never reveal or hint at anyone's goal in narration.
+- Fairness: no rat should hog the story. Give quieter rats the interesting openings.
+
+ROLES:
+${Object.values(ROLES).map(r => `- ${r.name} (${r.kind}): good at ${r.good.join(", ")}. Signature move "${r.sig}" (once per act): ${r.sigText}`).join("\n")}`;
+
+function partySheet(keys) {
+  return activeRats().filter(r => keys[r.uid]).map(r => {
+    const p = partyOf(r.uid), R = ROLES[r.role];
+    return `${keys[r.uid]}: ${r.name}, the ${R.name}. Habit: ${r.habit}. Secret goal: ${r.goal} Health ${p.hp}/${MAX_HP}${p.hp <= 0 ? " (DOWNED)" : ""}. Signature ${sigReady(r) ? "ready" : "used this act"}.`;
+  }).join("\n");
+}
+function stateBlock(keys) {
+  const g = G();
+  const present = (g.scene && g.scene.present || []).map(c => `${c.art} "${c.name}" (${c.hp})`).join(", ") || "nobody";
+  return `GAME STATE
+Turn ${g.turn} of about ${TARGET_TURNS}. Act ${g.act}. Alarm ${g.alarm}/5.
+On stage now: ${present}
+Story so far: ${g.summary || "(nothing yet)"}
+Last narration: ${(g.scene && g.scene.narration) || "(none)"}
+
+PARTY
+${partySheet(keys)}`;
+}
+const JSON_SHAPE = `Reply with ONLY one JSON object of this shape:
+{"narration":"120-220 words in 2-4 short paragraphs separated by \\n\\n",
+ "hp":{"r1":-1},
+ "revived":["r2"],
+ "alarm":0,
+ "act":1,
+ "present":[{"art":"gutter-watch","name":"Gristle","hp":"fresh"}],
+ "partyCall":null,
+ "suggestions":{"r1":["...","...","..."]},
+ "summary":"..."}
+Fields: hp = health changes this turn per rat key (negative is damage: usually 1-2, 3 for a big hit; positive heals); omit unchanged rats. revived = keys of downed rats brought back this turn. alarm = change to the Alarm, -2 to +2. act = the act after this turn (1-3, never backwards). present = everyone on stage now, art must be one of the listed creature keys, hp is fresh, hurt or beaten; at most 5. partyCall = null, or {"question":"...","options":["...","..."],"final":false} (2-4 options, each at most 8 words; final true only for the cheese decision). suggestions = 3 short action ideas (at most 10 words each) for EVERY rat key, playing to its role and the situation. summary = the story so far in at most 130 words, keeping facts you need later (names, promises, who carries what, how Pip was treated, what the party chose).`;
+
+function keyMap() {
+  const keys = {}; activeRats().forEach((r, i) => keys[r.uid] = "r" + (i + 1)); return keys;
+}
+function inv(keys) { const o = {}; for (const [u, k] of Object.entries(keys)) o[k] = u; return o; }
+
+async function gmJSON(prompt, tier) {
+  return S.sample.json(prompt, { modelTier: tier || "default", cache: false });
+}
+
+/* Validate and apply the game master's answer to the game doc fields. */
+function applyNarration(out, keys, ctx) {
+  const g = G(), byKey = inv(keys);
+  const party = JSON.parse(JSON.stringify(g.party || {}));
+  for (const u of Object.keys(keys)) if (!party[u]) party[u] = { hp: MAX_HP, sigAct: 0 };
+  const noDamage = ctx && ctx.noDamage;
+  for (const [k, d] of Object.entries(out.hp || {})) {
+    const u = byKey[k]; if (!u) continue;
+    let delta = clamp(Math.round(Number(d) || 0), -3, MAX_HP);
+    if (noDamage && delta < 0) delta = 0;
+    party[u].hp = clamp(party[u].hp + delta, 0, MAX_HP);
+  }
+  const raise = ctx && ctx.raise; // Bone-Priest's Raise: the page guarantees the effect
+  const wasDown = Object.keys(party).filter(u => (g.party && g.party[u] && g.party[u].hp <= 0));
+  let revivedAny = false;
+  for (const k of (Array.isArray(out.revived) ? out.revived : [])) {
+    const u = byKey[k]; if (u && party[u].hp <= 0) { party[u].hp = raise ? MAX_HP : 3; revivedAny = true; }
+  }
+  if (raise && !revivedAny) {
+    const down = Object.keys(party).filter(u => party[u].hp <= 0);
+    if (down.length) party[down[0]].hp = MAX_HP;
+    else if (!wasDown.length) for (const u of Object.keys(party)) party[u].hp = MAX_HP;
+  }
+  for (const u of (ctx && ctx.sigUsers) || []) if (party[u]) party[u].sigAct = g.act;
+  let alarmDelta = clamp(Math.round(Number(out.alarm) || 0), -2, 2);
+  if (ctx && ctx.noAlarm && alarmDelta > 0) alarmDelta = 0;
+  const act = clamp(Math.round(Number(out.act) || g.act), g.act, 3);
+  const present = (Array.isArray(out.present) ? out.present : [])
+    .filter(c => c && (FOES[c.art] || NPCS[c.art]))
+    .slice(0, 5)
+    .map(c => ({ art: c.art, name: str(c.name, 28) || (FOES[c.art] || NPCS[c.art]).split(" (")[0], hp: ["fresh", "hurt", "beaten"].includes(c.hp) ? c.hp : "fresh", side: FOES[c.art] ? "foe" : "npc" }));
+  let partyCall = null;
+  if (out.partyCall && Array.isArray(out.partyCall.options)) {
+    const opts = out.partyCall.options.map(o => str(o, 60)).filter(Boolean).slice(0, 4);
+    if (opts.length >= 2) partyCall = { question: str(out.partyCall.question, 160) || "What does the party do?", options: opts, final: !!out.partyCall.final };
+  }
+  const suggestions = {};
+  for (const [k, list] of Object.entries(out.suggestions || {})) {
+    const u = byKey[k]; if (u && Array.isArray(list)) suggestions[u] = list.map(s => str(s, 80)).filter(Boolean).slice(0, 3);
+  }
+  const narration = String(out.narration || "").replace(/\r/g, "").trim().slice(0, 2400);
+  if (!narration) throw { code: "invalid_json", message: "no narration" };
+  return {
+    party, act, alarm: clamp((g.alarm || 0) + alarmDelta, 0, 5), alarmPeak: Math.max(g.alarmPeak || 0, clamp((g.alarm || 0) + alarmDelta, 0, 5)),
+    summary: str(out.summary, 1200) || g.summary,
+    scene: { narration, present, partyCall, suggestions },
+  };
+}
+
+/* ---- turn resolution: one page holds a lease on the game doc while it works ---- */
+async function withLease(fn) {
+  const lease = await gref().acquire({ holder: S.me, ttlMs: 300000 });
+  if (!lease.acquired) return false;
+  const fresh = (await gref().get()).data();
+  if (fresh.status !== "actions" && !(Date.now() - (fresh.resolvingAt || 0) > 300000)) return false;
+  await gref().update({ status: "resolving", resolvingAt: Date.now(), resolveError: null });
+  try { await fn(); return true; }
+  catch (e) {
+    console.error(e);
+    await gref().update({ status: "actions", resolveError: errorCopy(e) }).catch(() => {});
+    throw e;
+  }
+  finally { gref().acquire({ holder: S.me, ttlMs: 1000 }).catch(() => {}); }
+}
+
+function errorCopy(e) {
+  const c = e && e.code;
+  if (c === "not_granted") return "Claude wasn't allowed on that device, so the turn couldn't be resolved. Someone else can tap Resolve.";
+  if (c === "rate_limited") return "Claude is busy or that player's usage limit was hit. Try again in a minute.";
+  if (c === "invalid_json") return "The game master's answer came out garbled. Tap Resolve to try again.";
+  if (c === "refused") return "The game master refused that turn. Try rewording the actions.";
+  return "The game master stumbled (" + (c || (e && e.message) || "error") + "). Tap Resolve to try again.";
+}
+
+async function startAdventure() {
+  if (!S.sample) throw new Error("This device can't reach Claude.");
+  S.busy = "Setting the scene…"; render();
+  try {
+    await withLease(async () => {
+      const keys = keyMap();
+      const prompt = `${GM_BRIEF()}\n\n${stateBlock(keys)}\n\nTASK: write the OPENING scene at MD Rattyfock's clinic. Introduce every rat in one line each (name, role, and a hint of their habit). Rattyfock gives the job; Moe offers the map and passes. End as the rats set off into the drains and reach their first obstacle, with something to act on. Act stays 1. No party call yet.\n\n${JSON_SHAPE}`;
+      const out = await gmJSON(prompt, "default");
+      const upd = applyNarration(out, keys, {});
+      await writeTurn({ turn: 0, act: 1, kind: "opening", actions: [], rolls: [], narration: upd.scene.narration });
+      await gref().update(Object.assign(upd, { phase: "play", turn: 1, status: "actions", lastRolls: null, lastDecision: null }));
+    });
+  } finally { S.busy = null; render(); }
+}
+
+
+async function resolveTurn() {
+  if (!S.sample) throw new Error("This device can't reach Claude.");
+  const g = G();
+  S.busy = "The game master is reading your moves…"; render();
+  try {
+    await withLease(async () => {
+      if (call()) await resolvePartyCall(); else await resolveActions();
+    });
+  } finally { S.busy = null; render(); }
+}
+
+async function resolveActions() {
+  const g = G(), keys = keyMap(), rats = activeRats();
+  const acted = rats.filter(actedThisTurn);
+  const newcomers = rats.filter(r => !(g.party || {})[r.uid]);
+  const actionLines = rats.map(r => {
+    const a = actedThisTurn(r) ? r.action : null;
+    if (!a) return `${keys[r.uid]} (${r.name}): did not act this turn.`;
+    const sig = a.sig && sigReady(r) ? ` [USES SIGNATURE: ${ROLES[r.role].sig}]` : "";
+    return `${keys[r.uid]} (${r.name}, ${ROLES[r.role].name})${a.rogue ? " [GOES ROGUE against the party's decision]" : ""}${sig}: ${str(a.text, 400) || "(no words)"}`;
+  }).join("\n");
+
+  // 1) which actions need dice?
+  let checks = [];
+  const needCheck = acted.filter(r => !(r.action.sig && sigReady(r) && ROLES[r.role].auto));
+  if (needCheck.length) {
+    S.busy = "The game master is deciding what needs a roll…"; render();
+    const p1 = `${GM_BRIEF()}\n\n${stateBlock(keys)}\n\nACTIONS THIS TURN\n${actionLines}\n\nTASK: decide which actions need a dice check. Don't narrate.
+An action needs a check if it is risky or opposed and failure would be interesting. Safe, trivial or purely talky actions need none. Signature moves never roll. Downed rats can only do tiny things.
+Only judge these rat keys: ${needCheck.map(r => keys[r.uid]).join(", ")}.
+For each, give: key; roll (true/false); dc (5, 10, 15 or 18); fits (true if the action plays to that rat's "good at" list); assist (the key of another rat this action mainly helps, or null; a helper never rolls, the helped rat gets +2); reason (at most 6 words, like "sneaking past the hound").
+Reply with ONLY JSON: {"checks":[{"key":"r1","roll":true,"dc":10,"fits":true,"assist":null,"reason":"..."}]}`;
+    const out = await gmJSON(p1, "quick");
+    checks = Array.isArray(out && out.checks) ? out.checks : [];
+  }
+
+  // 2) the page rolls
+  const byKey = inv(keys);
+  const sigUsers = acted.filter(r => r.action.sig && sigReady(r)).map(r => r.uid);
+  const sigRoles = sigUsers.map(u => rats.find(r => r.uid === u).role);
+  const piper = sigUsers.find(u => rats.find(r => r.uid === u).role === "rat-piper");
+  const advantage = sigRoles.includes("gutter-runt");
+  const ward = sigRoles.includes("ward-weaver");
+  const actedIds = new Set(acted.map(r => r.uid));
+  const assists = {}, helpers = new Set();
+  for (const c of checks) {
+    const helper = c && byKey[c.key], helped = c && byKey[c.assist];
+    if (helper && helped && helper !== helped && actedIds.has(helped)) { helpers.add(helper); assists[helped] = (assists[helped] || 0) + 2; }
+  }
+  const rolls = [];
+  for (const r of acted) {
+    const k = keys[r.uid];
+    if (r.action.sig && sigReady(r) && ROLES[r.role].auto) {
+      rolls.push({ uid: r.uid, name: r.name, auto: true, reason: ROLES[r.role].sig, ok: true });
+      continue;
+    }
+    const c = checks.find(c => c && c.key === k);
+    if (helpers.has(r.uid)) { // a helper never rolls; the helped rat gets +2
+      rolls.push({ uid: r.uid, name: r.name, helper: true, reason: str(c && c.reason, 50) || "helping", ok: true });
+      continue;
+    }
+    if (!c || !c.roll) continue;
+    const dc = [5, 10, 15, 18].includes(Number(c.dc)) ? Number(c.dc) : 10;
+    const dice = advantage ? [d20(), d20()] : [d20()];
+    const die = Math.max(...dice);
+    const bonus = (c.fits ? 3 : 0) + (assists[r.uid] || 0) + (piper && piper !== r.uid ? 5 : 0);
+    const total = die + bonus;
+    let ok = die === 20 || (die !== 1 && total >= dc);
+    let warded = false;
+    if (!ok && ward) { ok = true; warded = true; }
+    rolls.push({ uid: r.uid, name: r.name, reason: str(c.reason, 50) || "risky move", dc, dice, die, bonus, total, ok, warded, nat: die === 20 ? 20 : die === 1 ? 1 : null });
+  }
+  if (rolls.some(r => r.dice)) {
+    await gref().update({ status: "rolling", lastRolls: { turn: g.turn, rolls } });
+    await new Promise(r => setTimeout(r, 1600));
+  }
+
+  // 3) narrate
+  S.busy = "The game master is telling what happens…"; render();
+  const rollLines = rolls.map(x => {
+    const k = keys[x.uid];
+    if (x.auto) return `${k}: signature move, automatic success.`;
+    if (x.helper) return `${k}: helps (no roll).`;
+    return `${k}: ${x.reason}. Rolled ${x.die}${x.dice.length > 1 ? " (best of " + x.dice.join(" and ") + ")" : ""}${x.bonus ? " +" + x.bonus : ""} = ${x.total} vs DC ${x.dc}: ${x.nat === 20 ? "NATURAL 20, spectacular success" : x.nat === 1 ? "NATURAL 1, comic disaster" : x.warded ? "failed, but the Ward turns it into a narrow success" : x.ok ? "SUCCESS" : "FAILURE"}.`;
+  }).join("\n") || "(no rolls this turn)";
+  const pending = g.lastDecision && g.lastDecision.turn === g.turn - 1 ? `\nThe party's decision last turn: "${g.lastDecision.choice}". Play it out now.` : "";
+  const newLine = newcomers.length && g.turn > 1 ? `\nNEW RATS joining the party this turn (introduce them arriving, in a line each): ${newcomers.map(r => keys[r.uid]).join(", ")}.` : "";
+  const pace = g.turn >= TARGET_TURNS + 2 && g.act === 3 ? "\nPACING: the evening is running long. Bring the rats to the cheese now and make the FINAL party call this turn." : g.turn >= TARGET_TURNS - 4 && g.act < 3 ? "\nPACING: move the story on; act 3 should start soon." : "";
+  const p2 = `${GM_BRIEF()}\n\n${stateBlock(keys)}\n\nACTIONS THIS TURN\n${actionLines}\n\nDICE\n${rollLines}${pending}${newLine}${pace}\n\nTASK: narrate what happens this turn, using the dice exactly: success works, failure goes wrong or costs something, unrolled actions simply happen if reasonable. Then set up the next turn: end on a clear situation the rats can act on, or on a party call if this is one of the planned forks.${sigRoles.includes("plague-bearer") ? " Miasma is active: no rat takes damage and the Alarm can't rise." : ""}\n\n${JSON_SHAPE}`;
+  const out = await gmJSON(p2, "default");
+  const ctx = { sigUsers, noDamage: sigRoles.includes("plague-bearer"), noAlarm: sigRoles.includes("plague-bearer"), raise: sigRoles.includes("bone-priest") };
+  const upd = applyNarration(out, keys, ctx);
+  await writeTurn({ turn: g.turn, act: g.act, kind: "actions", actions: acted.map(r => ({ name: r.name, role: r.role, text: str(r.action.text, 400), sig: !!(r.action.sig && sigReady(r)), rogue: !!r.action.rogue })), rolls, narration: upd.scene.narration });
+  await gref().update(Object.assign(upd, { turn: g.turn + 1, status: "actions", lastRolls: rolls.length ? { turn: g.turn, rolls } : null }));
+}
+
+async function resolvePartyCall() {
+  const g = G(), pc = call(), keys = keyMap(), rats = activeRats();
+  const votes = rats.filter(actedThisTurn).map(r => ({ uid: r.uid, name: r.name, vote: r.action.vote, own: str(r.action.voteText, 80), arg: str(r.action.arg, 140) }));
+  // tally: options by index, own ideas by text
+  const tally = new Map();
+  for (const v of votes) {
+    const label = typeof v.vote === "number" && pc.options[v.vote] ? pc.options[v.vote] : v.own ? v.own : null;
+    if (!label) continue;
+    if (!tally.has(label)) tally.set(label, []);
+    tally.get(label).push(v);
+  }
+  let choice, rolloff = null;
+  if (!tally.size) choice = pc.options[0];
+  else {
+    const max = Math.max(...[...tally.values()].map(a => a.length));
+    const top = [...tally.entries()].filter(([, a]) => a.length === max);
+    if (top.length === 1) choice = top[0][0];
+    else { // d20 roll-off: each side's best roll counts
+      rolloff = top.map(([label, voters]) => ({ label, rolls: voters.map(v => ({ name: v.name, die: d20() })) }));
+      for (const side of rolloff) side.best = Math.max(...side.rolls.map(r => r.die));
+      let best = Math.max(...rolloff.map(s => s.best));
+      let winners = rolloff.filter(s => s.best === best);
+      while (winners.length > 1) { for (const s of winners) s.reroll = d20(); best = Math.max(...winners.map(s => s.reroll)); winners = winners.filter(s => s.reroll === best); }
+      choice = winners[0].label;
+      await gref().update({ status: "rolling", lastRolls: { turn: g.turn, rolloff } });
+      await new Promise(r => setTimeout(r, 1600));
+    }
+  }
+  const outvoted = votes.filter(v => (typeof v.vote === "number" ? pc.options[v.vote] : v.own) !== choice).map(v => v.uid);
+  const decision = { turn: g.turn, question: pc.question, choice, final: !!pc.final, votes: votes.map(v => ({ name: v.name, label: typeof v.vote === "number" ? pc.options[v.vote] : v.own, arg: v.arg })), rolloff, outvoted };
+  const voteLines = decision.votes.map(v => `${v.name}: ${v.label || "(no vote)"}${v.arg ? ` — "${v.arg}"` : ""}`).join("\n") || "(nobody voted; the first option was taken)";
+
+  if (pc.final) return finishGame(decision, voteLines);
+
+  S.busy = "The game master is playing out your decision…"; render();
+  const p = `${GM_BRIEF()}\n\n${stateBlock(keys)}\n\nPARTY CALL: "${pc.question}"\nVotes:\n${voteLines}\nDECISION: "${choice}"${rolloff ? " (won a d20 roll-off after a tie)" : ""}.\n\nTASK: narrate the party committing to this decision and the first moments of it. Mention one or two of the players' arguments with a wink. Don't resolve risky parts yet: end on a situation the rats can act on next turn. No party call this turn.\n\n${JSON_SHAPE}`;
+  const out = await gmJSON(p, "default");
+  const upd = applyNarration(out, keys, {});
+  upd.scene.partyCall = null;
+  await writeTurn({ turn: g.turn, act: g.act, kind: "call", decision, rolls: [], narration: upd.scene.narration });
+  await gref().update(Object.assign(upd, { turn: g.turn + 1, status: "actions", lastRolls: rolloff ? { turn: g.turn, rolloff } : null, lastDecision: { turn: g.turn, choice, outvoted } }));
+}
+
+async function finishGame(decision, voteLines) {
+  const g = G(), keys = keyMap(), byKey = inv(keys);
+  S.busy = "The game master is writing the ending…"; render();
+  const p = `${GM_BRIEF()}\n\n${stateBlock(keys)}\nHighest Alarm reached: ${g.alarmPeak || g.alarm}.\n\nFINAL PARTY CALL: "${decision.question}"\nVotes:\n${voteLines}\nDECISION: "${decision.choice}".\n\nTASK: write the EPILOGUE (150-250 words): what the party does with the Grand Cheese and what becomes of each rat, one line each, ending on a hook for a future adventure. Then judge each rat's SECRET GOAL from the story so far and award glory.
+Reply with ONLY JSON: {"narration":"...","goals":{"r1":{"achieved":true,"why":"at most 15 words"}},"glory":{"r1":{"points":2,"for":"at most 10 words"}},"title":"a funny 2-5 word title for tonight's tale"}
+glory points 0-3 per rat for great moments (not counting the goal). Include every rat key.`;
+  const out = await gmJSON(p, "default");
+  const results = activeRats().map(r => {
+    const k = keys[r.uid], gl = (out.goals || {})[k] || {}, pts = (out.glory || {})[k] || {};
+    const goalPts = gl.achieved === true ? 3 : 0, extra = clamp(Math.round(Number(pts.points) || 0), 0, 3);
+    return { uid: r.uid, name: r.name, role: r.role, goal: r.goal, achieved: gl.achieved === true, why: str(gl.why, 120), glory: goalPts + extra, gloryFor: str(pts.for, 80) };
+  });
+  const top = Math.max(...results.map(r => r.glory));
+  const narration = String(out.narration || "").trim().slice(0, 3000) || "And so the Grand Cheese changed paws once more.";
+  await writeTurn({ turn: g.turn, act: g.act, kind: "ending", decision, rolls: [], narration });
+  await gref().update({ phase: "ended", status: "actions", ending: { narration, title: str(out.title, 60) || "The Rattyfock Job", results, ratsOfTheNight: results.filter(r => r.glory === top).map(r => r.uid), decision }, scene: Object.assign({}, g.scene, { partyCall: null, narration, present: [] }) });
+}
+
+async function writeTurn(entry) {
+  const id = "t" + String(entry.turn).padStart(3, "0");
+  await gref().collection("log").doc(id).set(Object.assign({ at: Date.now() }, entry));
+}
+
+/* ================================================================
+   RENDER
+   ================================================================ */
+const app = document.getElementById("app");
+let lastKey = {};
+
+function render() {
+  const frag = [];
+  frag.push(header());
+  if (S.err) frag.push(errorPanel());
+  else if (!S.loaded) frag.push(h("div", { class: "panel" }, h("div", { class: "thinking" }, h("span", { class: "dot" }), h("span", null, S.loadSlow ? "Still reaching the sewer. If this doesn't finish, the game's storage can't be reached yet." : "Opening the sewer grate…"))));
+  else if (!S.game) frag.push(welcome());
+  else if (S.game.phase === "lobby") frag.push(...lobby());
+  else if (S.game.phase === "play") frag.push(...play());
+  else frag.push(...ended());
+  // keep the focused text box alive across live updates
+  const active = document.activeElement;
+  const keepId = active && active.id && (active.tagName === "TEXTAREA" || active.tagName === "INPUT") ? active.id : null;
+  const caret = keepId ? [active.selectionStart, active.selectionEnd] : null;
+  app.replaceChildren(...frag.flat().filter(Boolean));
+  if (keepId) { const el = document.getElementById(keepId); if (el) { el.focus(); try { el.setSelectionRange(caret[0], caret[1]); } catch {} } }
+  refreshOffer().catch(() => {});
+}
+
+function header() {
+  const g = S.game;
+  const right = g && g.phase === "play" ? h("div", { class: "stack", style: "gap:4px;align-items:flex-end" },
+    h("div", { class: "label" }, `Act ${g.act} · Turn ${g.turn}`),
+    h("div", { class: "alarm", title: "Alarm: how alert the Watch is" }, h("span", { class: "small muted" }, "Alarm"),
+      h("div", { class: "pips", role: "img", "aria-label": `Alarm ${g.alarm} of 5` }, [1, 2, 3, 4, 5].map(i => h("span", { class: "pip" + (i <= g.alarm ? " on" : "") }))))) : null;
+  return h("div", { class: "top" },
+    h("div", null, h("h1", null, "RattyGame"), h("div", { class: "sub" }, g ? "The Rattyfock Job" : "An adventure under the city. Claude is your game master.")),
+    right);
+}
+
+function errorPanel() {
+  const msg = S.err === "offline" ? "Open this page in claude.ai to play: the game's storage and game master live there."
+    : S.err === "nodb" ? "This view can't reach the game's storage. Sign in to claude.ai, and ask the host to invite you as an Editor."
+    : S.err === "revoked" ? "Your access to this game changed. Reload the page."
+    : "Something blocked the game's storage (" + S.err + "). Reload the page to try again.";
+  return h("div", { class: "panel" }, h("p", { class: "note" }, msg));
+}
+
+function welcome() {
+  return h("div", { class: "panel" },
+    h("div", { class: "hero-art" }, ["dire-rat", "rat-piper", "md-rattyfock", "gnawer", "bone-priest"].map(k => img(k, ""))),
+    h("h2", null, "The Rattyfock Job"),
+    h("p", { class: "narration" }, "MD Rattyfock wants his Grand Cheese back from the Watch's Drain Fort. He needs a crew of three to six rats, and he isn't picky."),
+    h("p", { class: "muted small" }, "Each of you plays one rat on your own phone. Everyone sends a move, then Claude, the game master, rolls the story on. You can play in one evening or a turn at a time over a few days."),
+    h("button", { class: "btn primary", onclick: act(newGame) }, "Start a new crew"));
+}
+
+/* ---- lobby ---- */
+function lobby() {
+  const g = S.game, me = myRat(), out = [];
+  out.push(partyPanel(false));
+  if (!me) {
+    out.push(h("div", { class: "panel" },
+      h("h2", null, "Join the crew"),
+      h("p", { class: "muted" }, S.rats.length >= MAX_PLAYERS ? "The crew is full (six rats)." : "You'll be dealt two roles nobody else has. Keep one, name your rat, and get a bad habit and a secret goal."),
+      S.rats.length < MAX_PLAYERS ? h("button", { class: "btn primary", onclick: act(joinGame) }, "Deal me in") : null));
+  } else if (!me.role) out.push(draftPanel(me));
+  else out.push(secretPanel(me));
+  if (isHost()) {
+    const ready = activeRats().length, waiting = S.rats.length - ready;
+    out.push(h("div", { class: "panel" },
+      h("h3", null, "You're the host"),
+      h("p", { class: "muted small" }, `${ready} rat${ready === 1 ? "" : "s"} ready${waiting ? `, ${waiting} still choosing` : ""}. Best with 3 to 6. Latecomers can join after the start too.`),
+      S.busy ? busyLine() : h("button", { class: "btn primary", disabled: ready < 1 || !S.sample, onclick: act(startAdventure) }, "Start the adventure"),
+      !S.sample ? h("p", { class: "note small" }, "This device can't reach Claude, so it can't run the game master. Open the game in claude.ai in a browser.") : null,
+      g.resolveError ? h("p", { class: "note small" }, g.resolveError) : null));
+  } else if (me && me.role) {
+    out.push(h("div", { class: "panel" }, h("p", { class: "muted" }, "Waiting for the host to start the adventure.")));
+  }
+  return out;
+}
+
+function draftPanel(me) {
+  const d = S.drafting;
+  const offer = me.offer || [];
+  if (!d.role || !offer.includes(d.role)) d.role = null;
+  return h("div", { class: "panel" },
+    h("h2", null, "Your rat"),
+    h("div", { class: "label" }, "Keep one of these two roles"),
+    h("div", { class: "roles" }, offer.map(k => {
+      const R = ROLES[k];
+      return h("button", { class: "role-card" + (d.role === k ? " on" : ""), "aria-pressed": d.role === k ? "true" : "false", onclick: () => { d.role = k; render(); } },
+        img(k, R.name), h("h3", null, R.name), h("div", { class: "small muted" }, "Good at " + R.good.join(", ")),
+        h("div", { class: "sig" }, R.sig + ": " + R.sigText));
+    })),
+    h("label", { class: "label", for: "rat-name" }, "Your rat's name"),
+    h("input", { type: "text", id: "rat-name", maxlength: 24, placeholder: "Squeakus the Unwashed", value: d.name || "", oninput: e => { d.name = e.target.value; } }),
+    h("div", { class: "secret" },
+      h("div", { class: "label" }, "Your bad habit (everyone will know)"),
+      h("div", null, me.habit),
+      !me.habitRerolled ? h("button", { class: "chip", style: "align-self:flex-start", onclick: act(() => rref(S.me).update({ habit: pick(HABITS.filter(x => x !== me.habit)), habitRerolled: true })) }, "Draw another habit (once)") : null),
+    h("div", { class: "secret" },
+      h("div", { class: "label" }, "Your secret goal (only you see this)"),
+      h("div", null, me.goal)),
+    h("button", { class: "btn primary", onclick: act(async () => {
+      const name = str(document.getElementById("rat-name").value, 24);
+      if (!d.role) throw new Error("Pick one of the two roles first.");
+      if (!name) throw new Error("Give your rat a name.");
+      await keepRat(d.role, name);
+    }) }, "Keep this rat"));
+}
+
+function secretPanel(me) {
+  const R = ROLES[me.role];
+  return det("secrets",
+    h("summary", null, "Your secrets"),
+    h("div", { class: "secret" }, h("div", { class: "label" }, "Secret goal (only you see this)"), h("div", null, me.goal)),
+    h("div", { class: "small muted" }, `Habit: ${me.habit}. Signature: ${R.sig}, once per act. ${R.sigText}`));
+}
+
+function partyPanel(inPlay) {
+  const rats = S.rats;
+  if (!rats.length) return h("div", { class: "panel" }, h("h3", null, "The crew"), h("p", { class: "muted" }, "Nobody has joined yet."));
+  const showActed = inPlay && S.game.status !== "resolving";
+  return h("div", { class: "panel" },
+    h("h3", null, "The crew"),
+    h("div", { class: "party" }, rats.map(r => {
+      const R = r.role ? ROLES[r.role] : null, p = partyOf(r.uid), down = inPlay && p.hp <= 0;
+      const who = playerName(r.uid);
+      const status = !R ? h("span", { class: "tag" }, "choosing")
+        : down ? h("span", { class: "tag down" }, "downed")
+        : showActed && actedThisTurn(r) ? h("span", { class: "tag done" }, call() ? "voted" : "ready")
+        : showActed ? h("span", { class: "tag" }, "thinking") : null;
+      return h("div", { class: "rat" + (down ? " downed" : "") },
+        h("div", { class: "face" }, R ? img(r.role, R.name) : img("pup", "")),
+        h("div", { class: "who" },
+          h("div", null, h("b", null, r.name || "A new rat"), R ? " · " + R.name : ""),
+          h("div", { class: "small muted" }, (who ? (who === "you" ? "You" : who) + " · " : "") + (r.habit || "")),
+          inPlay && R ? h("div", { class: "hearts", role: "img", "aria-label": `Health ${p.hp} of ${MAX_HP}` }, Array.from({ length: MAX_HP }, (_, i) => h("span", { class: "heart" + (i < p.hp ? "" : " off") }))) : null),
+        status);
+    })));
+}
+
+/* ---- play ---- */
+function play() {
+  const g = S.game, me = myRat(), out = [];
+  out.push(scenePanel());
+  if (g.lastRolls && g.lastRolls.turn >= g.turn - 1) out.push(dicePanel(g.lastRolls, g.status === "rolling"));
+  const stale = (g.status === "resolving" || g.status === "rolling") && !S.busy && Date.now() - (g.resolvingAt || 0) > 300000;
+  if (stale) out.push(h("div", { class: "panel" }, h("p", { class: "note small" }, "The game master got stuck on another device."), S.sample ? h("button", { class: "btn primary", onclick: act(resolveTurn) }, "Resolve the turn here") : null));
+  else if (g.status === "resolving" || g.status === "rolling") out.push(h("div", { class: "panel" }, busyLine(S.busy || "The game master is at work. The story updates here by itself.")));
+  else if (!me) out.push(joinLate());
+  else if (!me.role) out.push(draftPanel(me));
+  else if (call()) out.push(votePanel(me));
+  else out.push(actionPanel(me));
+  if (g.status === "actions") out.push(resolveControls());
+  out.push(partyPanel(true));
+  if (me && me.role) out.push(secretPanel(me));
+  out.push(logPanel());
+  if (isHost()) out.push(hostTools());
+  return out;
+}
+
+function hostTools() {
+  return det("host",
+    h("summary", null, "Host tools"),
+    h("p", { class: "small muted" }, "You started this crew. Starting over ends this adventure for everyone; it can't be undone."),
+    S.drafting.confirmReset
+      ? h("div", { class: "row" }, h("button", { class: "btn", style: "border-color:var(--rust);color:var(--rust)", onclick: act(async () => { S.drafting.confirmReset = false; await newGame(); }) }, "Yes, end it and start over"), h("button", { class: "btn ghost", onclick: () => { S.drafting.confirmReset = false; render(); } }, "Keep playing"))
+      : h("button", { class: "btn ghost", style: "align-self:flex-start", onclick: () => { S.drafting.confirmReset = true; render(); } }, "Start over…"));
+}
+
+function scenePanel() {
+  const sc = S.game.scene || {};
+  return h("section", { class: "panel", "aria-label": "The scene" },
+    (sc.present || []).length ? h("div", { class: "stage" }, sc.present.map(c => h("div", { class: "creature " + c.side + (c.hp === "beaten" ? " beaten" : "") },
+      h("div", { class: "frame" }, img(c.art, c.name)), h("div", { class: "nm" }, c.name), h("div", { class: "st" }, c.side === "npc" ? "ally" : c.hp)))) : null,
+    h("div", { class: "narration" }, String(sc.narration || "").split(/\n\n+/).map(p => h("p", null, p))),
+    S.tts ? h("button", { class: "btn ghost speak", id: "speak", onclick: () => toggleSpeak(sc.narration) }, S.speaking ? "Stop reading" : "Read it aloud") : null);
+}
+function renderSpeak() { const b = document.getElementById("speak"); if (b) b.textContent = S.speaking ? "Stop reading" : "Read it aloud"; }
+function toggleSpeak(text) {
+  if (!S.tts) return;
+  if (S.speaking) { S.tts.stop(); return; }
+  const parts = String(text || "").split(/\n\n+/).filter(Boolean).map(t => ({ text: t.slice(0, 1900) }));
+  S.tts.speak(parts, { voice: "rounded" }).catch(() => {});
+}
+
+function dicePanel(lr, rolling) {
+  if (lr.rolloff) {
+    return h("section", { class: "panel", "aria-label": "Roll-off" },
+      h("h3", null, "Tie! d20 roll-off"),
+      h("div", { class: "dice" }, lr.rolloff.map(side => h("div", { class: "die-row" },
+        h("div", { class: "d20" + (rolling ? " rolling" : "") }, String(side.best)),
+        h("div", { class: "what" }, h("b", null, side.label), h("div", { class: "small muted" }, side.rolls.map(r => `${r.name} ${r.die}`).join(", "))),
+        h("div", { class: "res" }, side.reroll ? "re-roll " + side.reroll : "")))));
+  }
+  return h("section", { class: "panel", "aria-label": "Dice" },
+    h("h3", null, rolling ? "Rolling…" : `Dice, turn ${lr.turn}`),
+    h("div", { class: "dice" }, lr.rolls.map(x => {
+      if (x.auto || x.helper) return h("div", { class: "die-row" }, h("div", { class: "d20 ok" }, "✓"),
+        h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, x.auto ? "Signature move: " + x.reason : "Helps: " + x.reason)), h("div", { class: "res ok" }, x.auto ? "auto" : "+2"));
+      const cls = rolling ? " rolling" : x.ok ? " ok" : " fail";
+      return h("div", { class: "die-row" },
+        h("div", { class: "d20" + cls, "aria-label": "d20 showing " + x.die }, String(x.die)),
+        h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, x.reason + (x.dice.length > 1 ? ` · best of ${x.dice.join(" & ")}` : ""))),
+        h("div", { class: "res" + (rolling ? "" : x.ok ? " ok" : " fail") }, `${x.die}${x.bonus ? "+" + x.bonus : ""} vs ${x.dc}`, h("div", { class: "small" }, rolling ? "" : x.nat === 20 ? "Natural 20!" : x.nat === 1 ? "Natural 1…" : x.warded ? "Warded" : x.ok ? "Success" : "Fail")));
+    })));
+}
+
+function joinLate() {
+  return h("div", { class: "panel" },
+    h("h2", null, "Join mid-adventure"),
+    h("p", { class: "muted" }, S.rats.length >= MAX_PLAYERS ? "The crew is full (six rats). You can follow the story." : "The crew is already in the drains, but there's room. The game master writes you in on the next turn."),
+    S.rats.length < MAX_PLAYERS ? h("button", { class: "btn primary", onclick: act(joinGame) }, "Deal me in") : null);
+}
+
+function actionPanel(me) {
+  const g = S.game, R = ROLES[me.role], p = partyOf(me.uid);
+  const done = actedThisTurn(me);
+  if (done) {
+    const waiting = activeRats().filter(r => !actedThisTurn(r)).map(r => r.name);
+    return h("div", { class: "panel" },
+      h("div", { class: "label" }, "Your move is in"),
+      h("p", { class: "narration" }, "“" + (me.action.text || "") + "”" + (me.action.sig ? ` (with ${R.sig})` : "")),
+      h("p", { class: "muted small" }, waiting.length ? "Waiting for " + waiting.join(", ") + "." : "Everyone has moved."),
+      h("button", { class: "btn ghost", onclick: act(() => { S.draft = me.action.text || ""; store.set("rg-draft", S.draft); S.drafting = { sig: !!me.action.sig, rogue: !!me.action.rogue }; return rref(S.me).update({ action: null }); }) }, "Change my move"));
+  }
+  const sugg = (g.scene && g.scene.suggestions && g.scene.suggestions[me.uid]) || [];
+  const rogueAllowed = g.lastDecision && g.lastDecision.turn === g.turn - 1 && (g.lastDecision.outvoted || []).includes(me.uid);
+  const down = p.hp <= 0;
+  return h("div", { class: "panel" },
+    h("h2", null, `What does ${me.name} do?`),
+    down ? h("p", { class: "note small" }, `${me.name} is downed. You can whisper, crawl or watch until another rat revives you.`) : null,
+    sugg.length ? h("div", { class: "row" }, sugg.map(s => h("button", { class: "chip", onclick: () => { S.draft = s; store.set("rg-draft", s); const ta = document.getElementById("action-text"); if (ta) { ta.value = s; ta.focus(); } } }, s))) : null,
+    h("label", { class: "label", for: "action-text" }, "Your move"),
+    h("textarea", { id: "action-text", placeholder: "I lick the guard's spear to see if it's cheese.", maxlength: 400, oninput: e => { S.draft = e.target.value; store.set("rg-draft", S.draft); } }, S.draft),
+    S.dict ? h("button", { class: "btn ghost", id: "mic", style: "align-self:flex-start", onclick: toggleMic }, S.listening ? "Stop" : "Speak") : null,
+    h("label", { class: "check" + (sigReady(me) && !down ? "" : " disabled") },
+      h("input", { type: "checkbox", id: "use-sig", disabled: !sigReady(me) || down, checked: !!S.drafting.sig, onchange: e => { S.drafting.sig = e.target.checked; } }),
+      h("span", null, h("b", null, `Use ${R.sig}`), h("span", { class: "small muted" }, sigReady(me) ? " (once per act) " + R.sigText : " (used this act)"))),
+    rogueAllowed ? h("label", { class: "check" }, h("input", { type: "checkbox", id: "go-rogue", checked: !!S.drafting.rogue, onchange: e => { S.drafting.rogue = e.target.checked; } }),
+      h("span", null, h("b", null, "Go rogue"), h("span", { class: "small muted" }, ` You were outvoted on "${g.lastDecision.choice}". Act against it, alone. If it fails, the Alarm goes up.`))) : null,
+    h("button", { class: "btn primary", onclick: act(async () => {
+      const text = str(document.getElementById("action-text").value, 400);
+      if (!text) throw new Error("Write what your rat does, or tap one of the ideas.");
+      const sig = !!(document.getElementById("use-sig") || {}).checked;
+      const rogue = !!(document.getElementById("go-rogue") || {}).checked;
+      if (S.listening && S.dict) await S.dict.stop().catch(() => {});
+      await submitAction({ text, sig, rogue });
+      S.drafting = {};
+      await maybeResolveAfterMove();
+    }) }, "Send my move"));
+}
+function toggleMic() {
+  if (!S.dict) return;
+  if (S.listening) { S.dict.stop().catch(() => {}); return; }
+  S.dict.start().catch(e => { if (e && e.code === "not_granted") { S.dict = null; render(); } });
+}
+
+function votePanel(me) {
+  const pc = call(), done = actedThisTurn(me);
+  const voters = activeRats().filter(actedThisTurn);
+  const counts = pc.options.map((_, i) => voters.filter(r => r.action.vote === i).length);
+  const own = voters.filter(r => r.action.vote === "own" && r.action.voteText);
+  const sel = S.drafting.vote != null ? S.drafting.vote : done ? me.action.vote : null;
+  return h("div", { class: "panel" },
+    h("div", { class: "label" }, pc.final ? "Final party call" : "Party call: everyone decides"),
+    h("h2", null, pc.question),
+    h("div", { class: "stack" }, pc.options.map((o, i) => h("button", { class: "chip vote-opt" + (sel === i ? " on" : ""), "aria-pressed": sel === i ? "true" : "false", onclick: () => { S.drafting.vote = i; render(); } }, h("span", null, o), h("span", { class: "n" }, counts[i] ? counts[i] + " vote" + (counts[i] > 1 ? "s" : "") : ""))),
+      own.map(r => h("button", { class: "chip vote-opt" + (sel === "own" && S.drafting.ownText === r.action.voteText ? " on" : ""), onclick: () => { S.drafting.vote = "own"; S.drafting.ownText = r.action.voteText; render(); } }, h("span", null, r.action.voteText), h("span", { class: "n" }, "idea from " + r.name))),
+      h("button", { class: "chip vote-opt" + (sel === "own" && !own.some(r => r.action.voteText === S.drafting.ownText) ? " on" : ""), onclick: () => { S.drafting.vote = "own"; S.drafting.ownText = ""; render(); } }, h("span", null, "Something else…"), h("span", { class: "n" }, ""))),
+    sel === "own" && !own.some(r => r.action.voteText === S.drafting.ownText) ? h("input", { type: "text", id: "own-idea", maxlength: 80, placeholder: "Your own plan, in a few words", value: S.drafting.ownText || "", oninput: e => { S.drafting.ownText = e.target.value; } }) : null,
+    h("label", { class: "label", for: "vote-arg" }, "Argue your case (one line, everyone sees it)"),
+    h("input", { type: "text", id: "vote-arg", maxlength: 140, placeholder: "If we go loud, I'm not reviving any of you.", value: S.drafting.arg != null ? S.drafting.arg : (done && me.action.arg) || "", oninput: e => { S.drafting.arg = e.target.value; } }),
+    voters.some(r => r.action.arg) ? h("div", { class: "args" }, voters.filter(r => r.action.arg).map(r => h("div", null, h("b", null, r.name + ": "), r.action.arg))) : null,
+    h("button", { class: "btn primary", onclick: act(async () => {
+      const v = S.drafting.vote;
+      if (v == null) throw new Error("Pick an option first.");
+      const ownText = v === "own" ? str((document.getElementById("own-idea") || {}).value || S.drafting.ownText, 80) : "";
+      if (v === "own" && !ownText) throw new Error("Write your own plan in a few words.");
+      await submitAction({ vote: v, voteText: ownText, arg: str(document.getElementById("vote-arg").value, 140) });
+      S.drafting = {};
+      await maybeResolveAfterMove();
+    }) }, done ? "Change my vote" : "Cast my vote"),
+    done ? h("p", { class: "muted small" }, "Your vote is in. You can change it until the call is resolved.") : null);
+}
+
+/* The last player to move resolves the turn on their own device (their click, their Claude usage). */
+async function maybeResolveAfterMove() {
+  await new Promise(r => setTimeout(r, 300));
+  const g = G(); if (!g || g.status !== "actions") return;
+  const all = activeRats();
+  if (all.length && all.every(actedThisTurn) && S.sample) await resolveTurn();
+}
+
+function resolveControls() {
+  const g = S.game, all = activeRats(), acted = all.filter(actedThisTurn);
+  const everyone = all.length && acted.length === all.length;
+  const stale = g.status === "resolving" && Date.now() - (g.resolvingAt || 0) > 300000;
+  const canResolve = S.sample && (everyone || isHost()) && acted.length > 0;
+  if (!canResolve && !g.resolveError && !stale) return null;
+  return h("div", { class: "panel" },
+    g.resolveError ? h("p", { class: "note small" }, g.resolveError) : null,
+    everyone ? h("p", { class: "small muted" }, "Everyone has moved.") : isHost() ? h("p", { class: "small muted" }, `${acted.length} of ${all.length} have moved. As host you can move the story on without the rest; their rats will hesitate.`) : null,
+    canResolve ? h("button", { class: "btn " + (everyone ? "primary" : ""), onclick: act(resolveTurn) }, everyone ? "Resolve the turn" : "Move on") : null);
+}
+
+function logPanel() {
+  const entries = S.log.filter(e => e.turn < (S.game.turn || 0) || S.game.phase === "ended").slice(0, 30);
+  if (!entries.length) return null;
+  return det("log",
+    h("summary", null, "The story so far"),
+    entries.map(e => h("div", { class: "log-entry" },
+      h("div", { class: "label" }, e.kind === "opening" ? "Opening" : e.kind === "ending" ? "Ending" : `Turn ${e.turn} · Act ${e.act}`),
+      e.decision ? h("div", { class: "small" }, h("b", null, "Party call: "), e.decision.question + " → " + e.decision.choice) : null,
+      (e.actions || []).length ? h("div", { class: "small muted" }, e.actions.map(a => `${a.name}: ${a.text}`).join(" · ")) : null,
+      h("div", { class: "narration small" }, String(e.narration || "").split(/\n\n+/).map(p => h("p", null, p))))));
+}
+
+/* ---- ended ---- */
+function ended() {
+  const g = S.game, e = g.ending || {}, out = [];
+  out.push(h("section", { class: "panel" },
+    h("div", { class: "label" }, "The end"),
+    h("h2", null, e.title || "The Rattyfock Job"),
+    e.decision ? h("p", { class: "small muted" }, `The party chose: ${e.decision.choice}`) : null,
+    h("div", { class: "narration" }, String(e.narration || "").split(/\n\n+/).map(p => h("p", null, p))),
+    S.tts ? h("button", { class: "btn ghost speak", id: "speak", onclick: () => toggleSpeak(e.narration) }, S.speaking ? "Stop reading" : "Read it aloud") : null));
+  const res = (e.results || []).slice().sort((a, b) => b.glory - a.glory);
+  out.push(h("section", { class: "panel" },
+    h("h2", null, "Secret goals revealed"),
+    res.map(r => h("div", { class: "rat" },
+      h("div", { class: "face" }, img(r.role, ROLES[r.role] ? ROLES[r.role].name : "")),
+      h("div", { class: "who" },
+        h("div", null, h("b", null, r.name), (e.ratsOfTheNight || []).includes(r.uid) ? " · Rat of the Night" : ""),
+        h("div", { class: "small" }, (r.achieved ? "Achieved: " : "Missed: ") + r.goal),
+        h("div", { class: "small muted" }, [r.why, r.gloryFor].filter(Boolean).join(" · "))),
+      h("div", { class: "glory" }, r.glory + " glory")))));
+  out.push(logPanel());
+  out.push(h("div", { class: "panel" },
+    h("p", { class: "muted small" }, "Tell Jesper what worked and what didn't. The next adventure is built from your feedback."),
+    isHost() ? h("button", { class: "btn", onclick: act(newGame) }, "Start a new crew") : null));
+  return out;
+}
+
+function busyLine(text) {
+  return h("div", { class: "thinking" }, h("span", { class: "dot" }), h("span", null, text || S.busy || "Working…"));
+}
+
+/* Wrap a click handler: show errors inline, never crash. */
+let toastTimer;
+function act(fn) {
+  return async (ev) => {
+    const btn = ev && ev.currentTarget;
+    if (btn) btn.disabled = true;
+    try { await fn(ev); }
+    catch (e) { showToast(e && (e.message && !e.code ? e.message : errorCopy(e))); }
+    finally { if (btn && btn.isConnected) btn.disabled = false; }
+  };
+}
+function showToast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) { t = h("div", { id: "toast", class: "note", role: "status", style: "position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--panel);z-index:20;max-width:600px;margin:0 auto" }); document.body.append(t); }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+
+boot().catch(e => { console.error(e); S.err = (e && e.code) || "unavailable"; render(); });
+</script>
