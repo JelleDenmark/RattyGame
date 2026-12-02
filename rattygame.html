@@ -158,6 +158,12 @@ textarea { min-height: 88px; resize: vertical; }
 
 .traits { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 480px) { .traits { grid-template-columns: 1fr; } }
+.sigline summary { cursor: pointer; list-style: none; color: var(--muted); }
+.sigline summary::-webkit-details-marker { display: none; }
+.sigline summary b { color: var(--brass); font-weight: 700; }
+.sigline > div { margin-top: 2px; }
+.party.compact .rat { align-items: start; }
+.party.compact .rat .tag { margin-top: 4px; }
 .trait { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .trait.sig { border-color: color-mix(in srgb, var(--brass) 55%, var(--line)); }
 .trait-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -1107,7 +1113,11 @@ function partyPanel(inPlay) {
         h("div", { class: "face" }, R ? img(r.role, R.name) : img("pup", "")),
         h("div", { class: "who" },
           h("div", null, h("b", null, r.name || "A new rat"), h("span", { class: "small muted" }, (R ? " · " + R.name : "") + (who ? " · " + (who === "you" ? "you" : who) : ""))),
-          inPlay && R ? hearts(p.hp) : null),
+          inPlay && R ? hearts(p.hp) : null,
+          R && r.habit ? h("div", { class: "small muted" }, "Habit: " + r.habit) : null,
+          R ? h("details", { class: "sigline small", open: !!S.open["sig:" + r.uid], ontoggle: e => { S.open["sig:" + r.uid] = e.target.open; } },
+            h("summary", null, "Signature: ", h("b", null, R.sig), " ", inPlay ? h("span", { class: "pill " + (sigReady(r) ? "ready" : "used") }, sigReady(r) ? "Ready" : "Used this act") : null),
+            h("div", { class: "muted" }, R.sigText)) : null),
         status);
     })));
 }

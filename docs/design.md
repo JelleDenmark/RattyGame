@@ -170,6 +170,10 @@ every failure cost something, no crashes. Still wrong, now fixed:
   viewers outside the organization). It now uses the device's own voice there, headline first.
 - "+3 role" read as a typo of "roll": the dice now say "+3 Gnawer bonus" and "+4 from help".
 
+- Player feedback from the first game: "we want to see each other's bad habits and signature
+  moves". The crew list now shows every rat's habit and signature (Ready / Used this act); tap the
+  signature to read what it does.
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,
