@@ -174,6 +174,10 @@ every failure cost something, no crashes. Still wrong, now fixed:
   moves". The crew list now shows every rat's habit and signature (Ready / Used this act); tap the
   signature to read what it does.
 
+- A nudge button for everyone (Jesper): "Copy a nudge" copies a ready-made reminder naming who
+  hasn't moved (or voted), with the game link, to paste in Discord. It sits in the "Your move is in"
+  box, after voting, and under the crew. Automatic Discord pings remain a later option.
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,

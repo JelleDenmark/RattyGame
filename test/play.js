@@ -65,7 +65,13 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
       if (i === 0) await page.locator(".row .chip").first().click(); else await page.fill("#action-text", `${p} does something sneaky on turn ${turn}`);
       if (turn === 2 && i === 1) await page.locator("#use-sig").check();
       await page.getByRole("button", { name: "Send my move" }).click();
-      if (turn === 2 && i === 0) { await page.waitForTimeout(150); await page.screenshot({ path: path.join(OUT, "4b-sent.png") }); }
+      if (turn === 2 && i === 0) {
+        await page.waitForTimeout(150); await page.screenshot({ path: path.join(OUT, "4b-sent.png") });
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+        await page.getByRole("button", { name: /Copy a nudge/ }).first().click();
+        const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+        check(/waiting for .* to make their move\. https:\/\/claude\.ai\/artifact\//.test(clip), "nudge copies a reminder: " + clip);
+      }
     }
   };
   // turn 1

@@ -1138,7 +1138,7 @@ function play() {
   else out.push(actionPanel(me));
   if (g.status === "actions") out.push(resolveNow());
   out.push(partyPanel(true));
-  if (g.status === "actions") out.push(hostMoveOn());
+  if (g.status === "actions") out.push(nudgeRow(), hostMoveOn());
   if (me && me.role) out.push(secretPanel(me));
   out.push(logPanel());
   if (isHost()) out.push(hostTools());
@@ -1261,6 +1261,7 @@ function actionPanel(me) {
       h("div", { class: "status" }, h("span", { class: "now" }, "✓ Your move is in"), h("span", { class: "small muted" }, `Turn ${g.turn}`)),
       h("p", { class: "narration" }, "“" + (me.action.text || "") + "”" + (me.action.sig ? ` (with ${R.sig})` : "")),
       h("p", { class: "small" }, waiting.length ? h("span", null, "Waiting for ", h("b", null, waiting.join(", ")), ". When everyone has moved, the dice are rolled and the game master tells what happens. The story updates here by itself.") : "Everyone has moved. The game master is up."),
+      waiting.length ? h("button", { class: "btn ghost", onclick: copyNudge }, `Copy a nudge for ${waiting.join(", ")}`) : null,
       h("button", { class: "btn ghost", onclick: act(() => { S.draft = me.action.text || ""; store.set("rg-draft", S.draft); S.drafting = { sig: !!me.action.sig, rogue: !!me.action.rogue }; return rref(S.me).update({ action: null }); }) }, "Change my move"));
   }
   const sugg = (g.scene && g.scene.suggestions && g.scene.suggestions[me.uid]) || [];
@@ -1319,6 +1320,7 @@ function votePanel(me) {
       await submitAction({ vote: v, voteText: ownText, arg: str(document.getElementById("vote-arg").value, 140) });
       S.drafting = {};
     }) }, done ? "Change my vote" : "Cast my vote"),
+    done && waiting.length ? h("button", { class: "btn ghost", onclick: copyNudge }, `Copy a nudge for ${waiting.join(", ")}`) : null,
     done ? h("p", { class: "muted small" }, "You can change your vote until the call is resolved.") : null,
     (() => { if (done) S.voteSeen = g.turn + ":" + me.action.at; return null; })());
 }
@@ -1332,6 +1334,31 @@ function resolveNow() {
     g.resolveError ? h("p", { class: "note small" }, g.resolveError) : null,
     everyone && S.sample ? h("button", { class: "btn primary", onclick: act(resolveTurn) }, "Resolve the turn") : null);
 }
+/* Anyone can copy a ready-made reminder for the players still to move, to paste in Discord. */
+const GAME_URL = "https://claude.ai/artifact/NxoFsLGhedTG7dymfDVNqX";
+function nudgeText() {
+  const g = S.game, pc = call();
+  const names = activeRats().filter(r => !actedThisTurn(r)).map(r => { const p = r.uid === S.me ? "" : S.names[r.uid]; return r.name + (p ? ` (${p})` : ""); });
+  const who = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+  return pc
+    ? `🐀 RattyGame: the crew is voting on "${pc.question}" Waiting for ${who} to vote. ${GAME_URL}`
+    : `🐀 RattyGame, turn ${g.turn}: waiting for ${who} to make their move. ${GAME_URL}`;
+}
+async function copyNudge() {
+  try { await navigator.clipboard.writeText(nudgeText()); S.nudgeShown = false; showToast("Copied. Paste it in Discord or your group chat."); }
+  catch { S.nudgeShown = true; render(); const t = document.getElementById("nudge-text"); if (t) { t.focus(); t.select(); } }
+}
+function nudgeRow() {
+  const waiting = activeRats().filter(r => !actedThisTurn(r));
+  if (!waiting.length) return null;
+  const text = nudgeText();
+  return h("div", { class: "stack", style: "gap:6px" },
+    h("div", { class: "row" },
+      h("button", { class: "btn ghost small", onclick: copyNudge }, "Copy a nudge"),
+      h("span", { class: "small muted" }, `A reminder for ${waiting.map(r => r.name).join(", ")}, to paste in Discord.`)),
+    S.nudgeShown ? h("textarea", { id: "nudge-text", readonly: true, rows: 3, "aria-label": "Reminder text to copy" }, text) : null);
+}
+
 /* The host can move on without slow players, kept quiet below the crew. */
 function hostMoveOn() {
   const all = activeRats(), acted = all.filter(actedThisTurn), waiting = all.filter(r => !actedThisTurn(r));
