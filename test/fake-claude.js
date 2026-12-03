@@ -70,7 +70,7 @@
     if (prompt.includes("Decide which of this turn")) {
       const judge = (prompt.match(/Judge only these rat keys: ([^.]+)\./) || [])[1].split(", ");
       const golem = /grate-golem "/.test(prompt);
-      return { checks: judge.map((k, i) => ({ key: k, roll: true, dc: 10, fits: i % 2 === 0, assist: i === 2 ? judge[0] : null, noise: ["quiet", "loud", "none"][i % 3], hits: golem ? "grate-golem" : null, reason: "dodging a spear" })) };
+      return { checks: judge.map((k, i) => ({ key: k, roll: !new RegExp("^" + k + " \\(.*hum a song", "m").test(prompt), dc: 10, fits: i % 2 === 0, assist: i === 2 ? judge[0] : null, noise: ["quiet", "loud", "none"][i % 3], hits: golem ? "grate-golem" : null, reason: "dodging a spear" })) };
     }
     if (prompt.includes("TASK: write the EPILOGUE")) {
       return { narration: "The cheese is eaten.\n\nEverybody burps.", title: "The Great Burp", goals: Object.fromEntries(keys.map((k, i) => [k, { achieved: i !== 1, why: "it happened" }])), glory: Object.fromEntries(keys.map((k, i) => [k, { points: i, for: "being brave" }])) };

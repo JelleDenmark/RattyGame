@@ -178,6 +178,15 @@ every failure cost something, no crashes. Still wrong, now fixed:
   hasn't moved (or voted), with the game link, to paste in Discord. It sits in the "Your move is in"
   box, after voting, and under the crew. Automatic Discord pings remain a later option.
 
+- "No dice roll for players joining late" (first real game, turns 7-8): the late joiner's moves
+  (a blessing, a heal) were judged safe, so they didn't roll, and the dice panel only listed rolls,
+  so he looked skipped. The dice panel now lists every rat each turn: rolled, "no roll needed"
+  with the reason, helped, signature, or didn't move. The same game showed a real bug: his rat had
+  been created twice (a "Deal me in" button flashed while the crew was still loading, and joining
+  overwrote the rat). Joining now never overwrites, and waits until the crew has loaded.
+- Observed in that game: the Alarm sat at 5 through act 2 with loud players (kicks, smashing),
+  even with the new limits. Watch it over the rest of the game before tuning again.
+
 ## How the game master keeps state
 
 `sample` is memoryless, so every call sends the rules, the role sheet, the outline, the party,

@@ -62,7 +62,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
     for (const [i, p] of players.entries()) {
       const page = pages[p];
       await page.locator("#action-text").waitFor();
-      if (i === 0) await page.locator(".row .chip").first().click(); else await page.fill("#action-text", `${p} does something sneaky on turn ${turn}`);
+      if (i === 0) await page.locator(".row .chip").first().click(); else await page.fill("#action-text", turn === 4 && i === 1 ? "I quietly hum a song" : `${p} does something sneaky on turn ${turn}`);
       if (turn === 2 && i === 1) await page.locator("#use-sig").check();
       await page.getByRole("button", { name: "Send my move" }).click();
       if (turn === 2 && i === 0) {
@@ -117,6 +117,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL",
   await J.waitForFunction(() => { const d = JSON.parse(localStorage.getItem("fake-db")); const g = Object.entries(d).find(([k]) => /^games\/[^/]+$/.test(k))[1]; return g.turn === 5 && g.status === "actions"; }, null, { timeout: 15000 });
   const t4 = Object.entries(await J.evaluate(() => JSON.parse(localStorage.getItem("fake-db")))).find(([k]) => /^games\/[^/]+$/.test(k))[1];
   check(!t4.scene.partyCall, "no party call on the turn right after a call");
+  check(t4.lastRolls.rolls.some(r => r.free && r.name === "Gristlewick"), "a safe move shows as 'no roll needed' in the dice");
   check(t4.scene.present.some(c => c.art === "grate-golem"), "the Golem is on stage");
   await J.screenshot({ path: path.join(OUT, "6b-golem.png"), fullPage: true });
   // turn 5: attacks crack the Golem; the GM makes the final call

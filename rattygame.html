@@ -84,6 +84,7 @@ button { cursor: pointer; }
 .die-row .res { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .res.ok { color: var(--slime); } .res.fail { color: var(--rust); }
 .res .verdict { font-size: 1rem; font-family: var(--font-display); letter-spacing: .02em; }
+.d20.free { background: var(--line); color: var(--muted); }
 .d20.nat20 { background: #f2c94c; box-shadow: 0 0 14px 3px rgba(242,201,76,.7); clip-path: none; border-radius: 12px; }
 .d20.fail.land { animation: shake .45s ease-in-out 1; }
 .d20.nat20.land { animation: pop .6s ease-out 1; }
@@ -344,11 +345,11 @@ async function boot() {
 
 function watchGame(gid) {
   unsub.forEach(u => u()); unsub = [];
-  S.gameId = gid; S.game = null; S.rats = []; S.log = [];
+  S.gameId = gid; S.game = null; S.rats = []; S.log = []; S.ratsLoaded = false;
   if (!gid) return;
   const g = S.db.doc("games/" + gid);
   unsub.push(g.onSnapshot(s => { S.game = s.exists ? s.data() : null; S.loaded = true; render(); maybeAutoResolve(); }, e => { S.err = e.code; render(); }));
-  unsub.push(g.collection("rats").onSnapshot(s => { S.rats = s.docs.map(d => d.data()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)); resolveNames(); render(); maybeAutoResolve(); }, e => { S.err = e.code; render(); }));
+  unsub.push(g.collection("rats").onSnapshot(s => { S.ratsLoaded = true; S.rats = s.docs.map(d => d.data()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)); resolveNames(); render(); maybeAutoResolve(); }, e => { S.err = e.code; render(); }));
   unsub.push(g.collection("log").orderBy("turn", "desc").limit(30).onSnapshot(s => { S.log = s.docs.map(d => d.data()); render(); }, () => {}));
 }
 
@@ -384,6 +385,7 @@ async function newGame() {
 }
 
 async function joinGame() {
+  if ((await rref(S.me).get()).exists) return;   // already in the crew: never overwrite a rat
   const taken = new Set(S.rats.map(r => r.role).filter(Boolean));
   const offered = new Set(S.rats.filter(r => !r.role).flatMap(r => r.offer || []));
   const free = Object.keys(ROLES).filter(k => !taken.has(k));
@@ -733,7 +735,11 @@ Reply with ONLY JSON: {"checks":[{"key":"rN","roll":true,"dc":10,"fits":false,"a
       continue;
     }
     if (helpers.has(r.uid)) { rolls.push({ uid: r.uid, name: r.name, helper: true, reason: str(c && c.reason, 50) || "helping", ok: true }); continue; }
-    if (!c || c.roll !== true) { if (c && c.noise === "loud") diceAlarm += 1; continue; }
+    if (!c || c.roll !== true) {
+      if (c && c.noise === "loud") diceAlarm += 1;
+      rolls.push({ uid: r.uid, name: r.name, free: true, ok: true, reason: str(c && c.reason, 50) || "a safe move" });
+      continue;
+    }
     const base = [5, 10, 15, 18].includes(Number(c.dc)) ? Number(c.dc) : 10;
     const dc = Math.max(5, base + dcMod);
     const dice = advantage ? [d20(), d20()] : [d20()];
@@ -751,6 +757,7 @@ Reply with ONLY JSON: {"checks":[{"key":"rN","roll":true,"dc":10,"fits":false,"a
     if (r.action.rogue && !ok) diceAlarm += 1;
     if (c.hits === BOSS && ok) crack(die === 20 ? 2 : 1, r.uid);
   }
+  for (const r of rats) if (!actedIds.has(r.uid)) rolls.push({ uid: r.uid, name: r.name, absent: true });
   diceAlarm = clamp(diceAlarm, -2, 1);   // noise raises it at most 1 a turn; quiet work can win back 2
   if (g.act === 3 && g.turn >= TARGET_TURNS + 6 && boss.cracks > 0) { boss.cracks = 0; boss.buckled = true; }   // safety: the evening must end
   if (miasma && diceAlarm > 0) diceAlarm = 0;
@@ -771,10 +778,11 @@ async function resolveActions() {
   }
   // 3) narrate
   S.busy = "The game master is telling what happens…"; render();
-  const rollLines = P.rolls.map(x => {
+  const rollLines = P.rolls.filter(x => !x.absent).map(x => {
     const k = keys[x.uid];
     if (x.auto) return `${k}: signature move, automatic success.`;
     if (x.helper) return `${k}: helps (no roll).`;
+    if (x.free) return `${k}: no roll needed (${x.reason}); it simply happens if reasonable.`;
     return `${k}: ${x.reason}. Rolled ${x.die}${x.dice.length > 1 ? " (best of " + x.dice.join(" and ") + ")" : ""}${x.bonus ? " +" + x.bonus : ""} = ${x.total} vs DC ${x.dc}: ${x.warded ? "failed, but the Ward turns it into a narrow success" : x.nat === 20 ? "NATURAL 20, spectacular success" : x.nat === 1 ? "NATURAL 1, comic disaster" : x.ok ? "SUCCESS" : "FAILURE"}.`;
   }).join("\n") || "(no rolls this turn)";
   const afterCall = g.lastDecision && g.lastDecision.turn === g.turn - 1;
@@ -846,7 +854,7 @@ async function finishGame(decision, voteLines) {
   const deeds = activeRats().map(r => {
     const mine = log.flatMap(e => (e.actions || []).filter(a => a.uid ? a.uid === r.uid : a.name === r.name).map(a => {
       const roll = (e.rolls || []).find(x => x.uid === r.uid);
-      const res = !roll ? "" : roll.auto ? " (signature)" : roll.helper ? " (helped)" : roll.ok ? " (succeeded)" : " (failed)";
+      const res = !roll || roll.free || roll.absent ? "" : roll.auto ? " (signature)" : roll.helper ? " (helped)" : roll.ok ? " (succeeded)" : " (failed)";
       return `T${e.turn}: ${str(a.text, 90)}${res}`;
     }));
     return `${keys[r.uid]} ${r.name}: ${mine.join(" | ") || "(no moves)"}`;
@@ -947,7 +955,8 @@ function lobby() {
   const g = S.game, me = myRat(), out = [];
   out.push(introPanel());
   out.push(crewScene());
-  if (!me) {
+  if (!S.ratsLoaded) out.push(h("div", { class: "panel" }, busyLine("Counting the crew…")));
+  else if (!me) {
     out.push(h("div", { class: "panel" },
       h("h2", null, "Join the crew"),
       h("p", { class: "muted" }, S.rats.length >= MAX_PLAYERS ? "The crew is full (six rats)." : "You'll be dealt two roles nobody else has. Keep one, name your rat, and get a bad habit and a secret goal."),
@@ -1132,6 +1141,7 @@ function play() {
   const stale = working && !S.busy && Date.now() - (g.resolvingAt || 0) > STALE_MS;
   if (stale) out.push(h("div", { class: "panel" }, h("p", { class: "note small" }, "The game master got stuck on another phone (it may have gone to sleep)."), S.sample ? h("button", { class: "btn primary", onclick: act(resolveTurn) }, "Resolve the turn here") : null));
   else if (working) out.push(h("div", { class: "panel" }, busyLine(S.busy || "The game master is at work. The story updates here by itself.")));
+  else if (!S.ratsLoaded) out.push(h("div", { class: "panel" }, busyLine("Counting the crew…")));
   else if (!me) out.push(joinLate());
   else if (!me.role) out.push(draftPanel(me));
   else if (call()) out.push(votePanel(me));
@@ -1229,8 +1239,12 @@ function dicePanel(lr, rolling) {
     h("div", { class: "status" }, h("h3", null, rolling ? "Rolling…" : `Dice, turn ${lr.turn}`),
       h("button", { class: "chip", style: "min-height:32px;padding:4px 10px", "aria-expanded": S.diceHelp ? "true" : "false", onclick: () => { S.diceHelp = !S.diceHelp; render(); } }, "How dice work")),
     S.diceHelp ? h("div", { class: "small note info" },
-      "Risky moves roll a 20-sided die. Bonuses are added: +3 when the move suits your role (say, a Gnawer chewing through something), +4 for each rat helping you. Reach the number needed and it works; miss and it goes wrong and costs you something (often health). A natural 20 always works brilliantly; a natural 1 always fails. Safe moves don't roll at all.") : null,
+      "Risky moves roll a 20-sided die; safe ones (healing a friend, talking to an ally) just happen and show as \u201cno roll needed\u201d. Bonuses are added: +3 when the move suits your role (say, a Gnawer chewing through something), +4 for each rat helping you. Reach the number needed and it works; miss and it goes wrong and costs you something (often health). A natural 20 always works brilliantly; a natural 1 always fails. Safe moves don't roll at all.") : null,
     h("div", { class: "dice" }, lr.rolls.map(x => {
+      if (x.absent) return h("div", { class: "die-row" }, h("div", { class: "d20 free" }, "…"),
+        h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, "Didn't move this turn, so they hesitated")), h("div", { class: "res" }));
+      if (x.free) return h("div", { class: "die-row" }, h("div", { class: "d20 free" }, "–"),
+        h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, "No roll needed: " + x.reason)), h("div", { class: "res" }, h("div", { class: "verdict muted" }, "Just happens")));
       if (x.auto || x.helper) return h("div", { class: "die-row" }, h("div", { class: "d20 ok" }, "✓"),
         h("div", { class: "what" }, h("b", null, x.name), h("div", { class: "small muted" }, x.auto ? "Signature move: " + x.reason : "Helps: " + x.reason)), h("div", { class: "res ok" }, h("div", { class: "verdict" }, x.auto ? "Auto" : "+4")));
       const cls = rolling ? " rolling" : (x.nat === 20 ? " ok nat20" : x.ok ? " ok" : " fail") + (landing ? " land" : "");
