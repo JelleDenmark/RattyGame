@@ -63,7 +63,8 @@ something to work from), and publish the Artifact from it.
 - **Supabase project** `wvrllhiktnkvbpclmrpq.supabase.co` (free tier; shared by WRAD1/WRAD2).
   Publishable key is in WRAD2 `packages/app/src/telemetry.ts`. pg_cron and pg_net are enabled; a
   GitHub token is in Vault as `github_pat` (it has access to WRAD2; give it access to RattyGame
-  before using it here). WRAD2's keep-alive workflow keeps the project from pausing.
+  before using it here). WRAD2's keep-alive was turned off on 2026-12-07, so the free
+  project pauses after about a week idle; restore it from the Supabase dashboard before relying on it.
 - **Discord**: bot "RatKing" in the "Gamers Unite" server, channel **#wrad**
   (id `1524165668004560896`). Its token is the GitHub secret `DISCORD_BOT_TOKEN` in WRAD2;
   Jesper would have to add it to this repo's secrets for a post workflow here. The #wrad
